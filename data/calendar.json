@@ -1,0 +1,67 @@
+{
+  "2021": {
+    "season_start": "2021-10-12",
+    "season_end": "2022-05-01",
+    "trade_deadline": "2022-03-21",
+    "pauses": [
+      {
+        "last_game": "2021-12-21",
+        "next_game": "2021-12-28",
+        "days_without_games": 6
+      },
+      {
+        "last_game": "2022-02-02",
+        "next_game": "2022-02-07",
+        "days_without_games": 4
+      }
+    ]
+  },
+  "2022": {
+    "season_start": "2022-10-07",
+    "season_end": "2023-04-14",
+    "trade_deadline": "2023-03-03",
+    "pauses": [
+      {
+        "last_game": "2023-02-01",
+        "next_game": "2023-02-06",
+        "days_without_games": 4
+      }
+    ]
+  },
+  "2023": {
+    "season_start": "2023-10-10",
+    "season_end": "2024-04-18",
+    "trade_deadline": "2024-03-08",
+    "pauses": [
+      {
+        "last_game": "2024-01-31",
+        "next_game": "2024-02-05",
+        "days_without_games": 4
+      }
+    ]
+  },
+  "2024": {
+    "season_start": "2024-10-04",
+    "season_end": "2025-04-17",
+    "trade_deadline": "2025-03-07",
+    "pauses": [
+      {
+        "last_game": "2025-02-09",
+        "next_game": "2025-02-22",
+        "days_without_games": 12
+      }
+    ]
+  },
+  "2025": {
+    "season_start": "2025-10-07",
+    "season_end": "2026-04-16",
+    "trade_deadline": "2026-03-06",
+    "pauses": [
+      {
+        "last_game": "2026-02-05",
+        "next_game": "2026-02-25",
+        "days_without_games": 19
+      }
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+# secrets
+.env
+.env.local
+.env.*.local
+
+# data caches (восстанавливаются скриптами)
+data/api_cache/
+data/mp_team_games_*.csv
+data/en_goals_*.csv
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.cursor/
+
+# leftover after move off Yandex Disk
+ПЕРЕНЕСЕНО.md

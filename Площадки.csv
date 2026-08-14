@@ -1,0 +1,29 @@
+﻿#,Блок,Площадка,Ссылка,Ориентир размера,Команда,Контакты,Как заходить,Статус,Комментарий
+1,A. Крупные,NHL Online | НХЛ Онлайн,https://t.me/nhlonlineru,9394 (12.08),,@Jaris17; @VDekhtyarev,Реклама. Не спамить.,todo,
+2,A. Крупные,НХЛ | NHL (VK),https://t.me/nhlvk,86039 (12.08),,@Robinson14,Только прайс/формат.,todo,
+3,A. Крупные,HOME OF HOCKEY,https://t.me/home_of_hockey,11163 (12.08),,rngn.commercial@gmail.com,Бартер/упоминание.,todo,
+4,A. Крупные,Sportcast NHL,https://t.me/sportcast_nhl,47998 (12.08),,@nbaru,Бартер через @nbaru.,todo,VK sportcast_nhl
+5,B. Средние,ПРО НХЛ,https://t.me/pro_nhl_ru,1252 (12.08),,@VselenskyS,Взаимка и интервью.,todo,
+6,B. Средние,Hockey Predicts,https://t.me/hockeypredicts,304 (12.08),,,Конкурент EN.,бенчмарк,
+7,B. Средние,Своя группа обсуждения,(при канале),малая,,,Пост про интервью 15 мин.,todo,
+8,C. Фан топ-6,Washington Capitals | Кэпиталз,https://t.me/Capitals_rus,TG 7821; VK 64857,WSH,vk.com/club6655784,Якорь.,todo,Топ-6 #1
+8a,C. Фан топ-6,Капризов (прокси Minnesota Wild),https://vk.com/kirill_kaprizov,VK 21805,MIN,,Якорь.,todo,Топ-6 #2
+8b,C. Фан топ-6,Tampa Bay Lightning,https://vk.com/public8249745,VK 24101; TG 1643,TBL,https://t.me/tbl_ru,Фан-клуб #ВеримВТампу.,todo,Топ-6 #3
+8c,C. Фан топ-6,Toronto Maple Leafs,https://vk.com/public250159,VK 9960 + 6954,TOR,,Два паблика Leafs.,todo,Топ-6 #4
+8d,C. Фан топ-6,Chicago Blackhawks,https://vk.com/public36801393,VK 19599,CHI,,Мягкий заход.,todo,Топ-6 #5
+8e,C. Фан топ-6,Pittsburgh Penguins,https://vk.com/public23990844,VK ~19k; Малкин 21076,PIT,,Прокси Малкин.,todo,Топ-6 #6
+9,C. Резерв / out,MTL / COL / CBJ / NYR / FLA / PHI,см. Топ-6 команд.md,,MTL COL CBJ NYR FLA PHI,,Вне топ-6.,low,MTL out
+14,D. Fantasy,Sports.ru Fantasy NHL,https://www.sports.ru/fantasy/promo/nhl/,,,,Не фокус до ~31.10.,todo,
+15,D. Fantasy,Sports.ru fantasy blog,https://www.sports.ru/hockey/blogs/3355112.html,,,,Полезный коммент.,todo,
+16,D. Fantasy,Sports.ru fantasy conf,https://www.sports.ru/conference/fhconf/,,,,Не оффтоп.,todo,
+17,D. Fantasy,Fantasy H2H,https://fantasy-h2h.ru/,,,,Искать RU-чат.,найти,
+18,D. Fantasy,Sports.ru Hockey,https://www.sports.ru/hockey/,,,,Комменты к новостям.,todo,
+19,E. VK общее,VK NHL,https://vk.com/nhl_vk,279178,,,Правила стены.,todo,
+20,E. VK топ-6,VK Capitals,https://vk.com/club6655784,64857,WSH,,Топ-6 #1.,todo,
+20a,E. VK топ-6,VK Lightning,https://vk.com/public8249745,24101,TBL,,Топ-6 #3.,todo,
+20b,E. VK топ-6,VK Капризов,https://vk.com/kirill_kaprizov,21805,MIN,,Топ-6 #2.,todo,
+20c,E. VK топ-6,VK Maple Leafs,https://vk.com/public250159,9960 (+6954),TOR,,Топ-6 #4.,todo,
+20d,E. VK топ-6,VK Blackhawks,https://vk.com/public36801393,19599,CHI,,Топ-6 #5.,todo,
+20e,E. VK топ-6,VK Малкин / Penguins,https://vk.com/public23990844,21076 (~19k),PIT,,Топ-6 #6.,todo,
+21,E. VK,VK Sportcast NHL,https://vk.com/sportcast_nhl,,,@nbaru,Зеркало #4.,todo,
+22,E. Прочее,Habr / vc.ru,https://habr.com / https://vc.ru,,,,Контент-трафик.,черновик,

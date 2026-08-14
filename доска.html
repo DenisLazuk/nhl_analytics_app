@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>НХЛ в цифрах — доска</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #121a2b;
+      --panel-2: #182338;
+      --stroke: #2a3a55;
+      --text: #e8eef8;
+      --muted: #8b9bb8;
+      --done: #3d8b6e;
+      --done-bg: #143028;
+      --prog: #c4a035;
+      --prog-bg: #2a2410;
+      --todo: #4a7ab5;
+      --todo-bg: #152238;
+      --accent: #7eb6ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+    }
+    header {
+      padding: 28px 28px 12px;
+      border-bottom: 1px solid var(--stroke);
+      background: #10182a;
+    }
+    header h1 {
+      margin: 0 0 6px;
+      font-size: 1.55rem;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+    header p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+    .stats {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 16px 28px 0;
+    }
+    .stat {
+      background: var(--panel);
+      border: 1px solid var(--stroke);
+      border-radius: 10px;
+      padding: 12px 16px;
+      min-width: 110px;
+    }
+    .stat b { display: block; font-size: 1.4rem; }
+    .stat span { color: var(--muted); font-size: 0.8rem; }
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      padding: 20px 28px 8px;
+    }
+    @media (max-width: 960px) {
+      .board { grid-template-columns: 1fr; }
+    }
+    .col {
+      background: var(--panel);
+      border: 1px solid var(--stroke);
+      border-radius: 12px;
+      min-height: 200px;
+      display: flex;
+      flex-direction: column;
+    }
+    .col-h {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 14px 10px;
+      border-bottom: 1px solid var(--stroke);
+    }
+    .col-h h2 { margin: 0; font-size: 0.95rem; font-weight: 600; }
+    .pill {
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--stroke);
+      color: var(--muted);
+    }
+    .pill.done { color: #9fd6bc; background: var(--done-bg); border-color: #2f5f4a; }
+    .pill.prog { color: #e6d08a; background: var(--prog-bg); border-color: #6a5520; }
+    .pill.todo { color: #a8c8ef; background: var(--todo-bg); border-color: #355780; }
+    .cards { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .card {
+      background: var(--panel-2);
+      border: 1px solid var(--stroke);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .card .id {
+      font-size: 0.72rem;
+      color: var(--accent);
+      font-family: ui-monospace, Consolas, monospace;
+      margin-bottom: 4px;
+    }
+    .card .title { font-size: 0.9rem; }
+    .card .meta {
+      margin-top: 6px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    section.grid-wrap { padding: 12px 28px 36px; }
+    section.grid-wrap h2 {
+      font-size: 1.05rem;
+      margin: 18px 0 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--panel);
+      border: 1px solid var(--stroke);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--stroke);
+      font-size: 0.88rem;
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; background: var(--panel-2); }
+    tr:last-child td { border-bottom: none; }
+    tr.now td { background: #1a2740; }
+    .chain {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      padding: 0 28px 24px;
+    }
+    .chain .step {
+      background: var(--todo-bg);
+      border: 1px solid #355780;
+      color: #a8c8ef;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+    }
+    .chain .arrow { color: var(--muted); }
+    footer {
+      padding: 0 28px 28px;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>НХЛ в цифрах — доска</h1>
+    <p>Ориентир 14.08.2026 · синхрон с ГРАФИК.md · цель A: утренние разборы + топ-6</p>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><b>20</b><span>Done</span></div>
+    <div class="stat"><b>1</b><span>In Progress</span></div>
+    <div class="stat"><b>23</b><span>To Do</span></div>
+    <div class="stat"><b>16.08</b><span>PRD DIS-3</span></div>
+  </div>
+
+  <div class="board">
+    <div class="col">
+      <div class="col-h"><h2>Done</h2><span class="pill done">20</span></div>
+      <div class="cards">
+        <div class="card"><div class="id">CH-1…5 · CH-7 · CH-8</div><div class="title">Канал + посты «кто», «96%», «1312», «дедлайн»</div><div class="meta">04.08 · 09.08 · 12.08</div></div>
+        <div class="card"><div class="id">ACQ-1 · ACQ-2 · DIS-1 · DIS-2 · DIS-4</div><div class="title">Площадки · посевной пакет · источники нет · стек</div><div class="meta">09.08 · 14.08</div></div>
+        <div class="card"><div class="id">MD-1 · MD-2</div><div class="title">Модель + бэктест · НПД (VPS ещё не оплачен)</div><div class="meta">готово</div></div>
+        <div class="card"><div class="id">EXP-1 · EXP-2 · DIS-P</div><div class="title">PM + разработчик · решения: утро/вечер, топ-6, цель A</div><div class="meta">11.08</div></div>
+        <div class="card"><div class="id">ACQ-8 · ACQ-9 · TRK-0</div><div class="title">TGStat · топ-6 · публичный Sheet трекинга</div><div class="meta">12.08</div></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="col-h"><h2>In Progress</h2><span class="pill prog">1</span></div>
+      <div class="cards">
+        <div class="card"><div class="id">DIS-3</div><div class="title">PRD: «узнаёт счёт утром» + формат утро/вечер</div><div class="meta">дедлайн 16.08</div></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="col-h"><h2>To Do</h2><span class="pill todo">по дате</span></div>
+      <div class="cards">
+        <div class="card"><div class="id">CH-6 · ACQ-3</div><div class="title">Пост «модель» · черновик Habr</div><div class="meta">16–18.08</div></div>
+        <div class="card"><div class="id">ETL-1…3 · ACQ-4</div><div class="title">NHL API · Postgres/SQLite · мягкие заходы</div><div class="meta">27–31.08</div></div>
+        <div class="card"><div class="id">DIS-5 · DIS-6 · DIS-7 · ACQ-5</div><div class="title">Dev env · лендинг · интервью · взаимки</div><div class="meta">1–7.09</div></div>
+        <div class="card"><div class="id">CS-1 · INF-1 · BOT-1…4 · CH-9</div><div class="title">VPS · publisher утро/вечер · cron · шаблоны</div><div class="meta">3–16.09</div></div>
+        <div class="card"><div class="id">TRK-1…3 · CH-10a–c · DIS-8 · ACQ-7</div><div class="title">~22 preseason · 29 превью · 30 утро разбор (МСК) → чекпойнт 31.10</div><div class="meta">см. ГРАФИК.md</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="chain">
+    <span class="step">пакет ✅</span><span class="arrow">→</span>
+    <span class="step">16.08 PRD</span><span class="arrow">→</span>
+    <span class="step">22.09 preseason</span><span class="arrow">→</span>
+    <span class="step">29/30.09 превью + разбор</span><span class="arrow">→</span>
+    <span class="step">~31.10 чекпойнт</span>
+  </div>
+
+  <section class="grid-wrap">
+    <h2>Сетка дат</h2>
+    <table>
+      <thead>
+        <tr><th>Неделя</th><th>Даты</th><th>Фокус</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>W31</td><td>4–10.08</td><td>Площадки ✅ · пост 1312 ✅ · эксперты ✅ 11.08</td></tr>
+        <tr class="now"><td>W32</td><td>11–17.08</td><td>стек ✅ · посевной ✅ 14.08 · Sheet ✅ · <b>16</b> PRD</td></tr>
+        <tr><td>W33</td><td>18–24.08</td><td><b>18</b> Habr · ETL старт</td></tr>
+        <tr><td>W34</td><td>25–31.08</td><td><b>27</b> NHL API · <b>30</b> Postgres/SQLite · набор на интервью</td></tr>
+        <tr><td>W35</td><td>1–7.09</td><td><b>~3</b> dev env · <b>~6</b> лендинг · <b>~7</b> интервью · взаимки · publisher</td></tr>
+        <tr><td>W36</td><td>8–14.09</td><td><b>10</b> VPS+миграция · publisher утро/вечер топ-6 · логи</td></tr>
+        <tr><td>W37–38</td><td>15–28.09</td><td>cron · <b>~22</b> пробный разбор preseason · трекинг 24.09 · пилоты 27.09</td></tr>
+        <tr><td>W39+</td><td>29.09–…</td><td><b>29</b> превью · <b>30</b> утро разбор (МСК) · ежедневка · чекпойнт ~31.10</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <footer>
+    Источник правды: ГРАФИК.md. Cursor Canvas: project-board.canvas.tsx (панель рядом с чатом).
+  </footer>
+</body>
+</html>
