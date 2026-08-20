@@ -2,7 +2,18 @@
 
 Русскоязычная аналитика НХЛ: канал [t.me/hockey_v_cifrah](https://t.me/hockey_v_cifrah).
 
-Репозиторий **приватный**. Стек MVP — `ARCHITECTURE.md`. Продукт (утро/вечер, «счёт утром») — `PRD.md`. План и доска — `PLAN.md`, `ГРАФИК.md`.
+Репозиторий **приватный**.
+
+## Карта проекта
+
+- Продукт и архитектура: [`docs/product/`](docs/product/)
+- План и доска: [`docs/planning/PLAN.md`](docs/planning/PLAN.md), [`docs/planning/ГРАФИК.md`](docs/planning/ГРАФИК.md)
+- Код и утилиты: [`scripts/`](scripts/)
+- Данные и локальные кэши: [`data/`](data/)
+- Канал и контент: [`content/channel/`](content/channel/)
+- Привлечение аудитории: [`content/acquisition/`](content/acquisition/)
+- Статьи о налогах НХЛ: [`content/articles/nhl-taxes/`](content/articles/nhl-taxes/)
+- Бюджет и расходы: [`docs/operations/Расходы.xlsx`](docs/operations/Расходы.xlsx)
 
 ## Локально
 

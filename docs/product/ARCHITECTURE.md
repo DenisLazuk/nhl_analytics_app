@@ -4,7 +4,7 @@
 **Основание:** консультация с разработчиком — простая схема на MVP ок; нужна явная схема «кто куда ходит».  
 **Принцип:** не изобретать Boeing. Сначала ежедневный пост/рассылка, потом FastAPI/Postgres/Celery.
 
-Связанные файлы: `PLAN.md`, `PRD.md`, `ГРАФИК.md`, `scripts/nhl_predict.py`, `Расходы.xlsx` (VPS позже).
+Связанные файлы: `docs/planning/PLAN.md`, `docs/product/PRD.md`, `docs/planning/ГРАФИК.md`, `scripts/nhl_predict.py`, `docs/operations/Расходы.xlsx` (VPS позже).
 
 ---
 
@@ -49,7 +49,7 @@ flowchart TB
     MODEL["Модель v0.1<br/>nhl_predict.py"]
     STORE["Лог прогнозов<br/>CSV / SQLite"]
     CRON["Планировщик<br/>cron / Task Scheduler"]
-    FILTER["Фильтр топ-6<br/>Топ-6 команд.md"]
+    FILTER["Фильтр топ-6<br/>content/channel/Топ-6 команд.md"]
   end
 
   subgraph Publish["Публикация"]

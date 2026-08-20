@@ -17,9 +17,9 @@ from docx.oxml.ns import qn
 from docx.shared import Inches, Mm, Pt, RGBColor
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
-MEDIA_DIR = PROJECT_DIR / "external media"
-SOURCE_PATH = MEDIA_DIR / "Налоги НХЛ final.md"
-OUTPUT_PATH = MEDIA_DIR / "Налоги НХЛ final.docx"
+ARTICLE_DIR = PROJECT_DIR / "content" / "articles" / "nhl-taxes"
+SOURCE_PATH = ARTICLE_DIR / "Налоги НХЛ final.md"
+OUTPUT_PATH = ARTICLE_DIR / "exports" / "Налоги НХЛ final.docx"
 
 FONT_NAME = "Arial"
 TEXT_COLOR = RGBColor(51, 51, 51)

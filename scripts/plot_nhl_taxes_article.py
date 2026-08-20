@@ -1,4 +1,4 @@
-"""Render clean article graphics for ``external media/Налоги НХЛ final.md``.
+"""Render article graphics for ``content/articles/nhl-taxes/``.
 
 The images use the Economist-inspired palette from ``econ_style.py`` but are
 laid out specifically for an article feed: 1600 px wide, large Cyrillic text,
@@ -20,7 +20,7 @@ from matplotlib.patches import FancyBboxPatch, Rectangle
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = SCRIPT_DIR.parent
-OUT_DIR = PROJECT_DIR / "external media"
+OUT_DIR = PROJECT_DIR / "content" / "articles" / "nhl-taxes" / "figures"
 sys.path.insert(0, str(SCRIPT_DIR))
 
 from econ_style import (  # noqa: E402
