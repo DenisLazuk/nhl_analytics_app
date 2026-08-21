@@ -52,7 +52,7 @@ def run_backtest(start: date, end: date, *, use_db: bool | None = None) -> pd.Da
         slate = [g for g in get_slate(d, use_db=use_db)
                  if g["home_score"] is not None and g["state"] in ("OFF", "FINAL")]
         if slate:
-            ctx = load_context(d, use_db=use_db)
+            ctx = load_context(d, use_db=use_db, allow_landing=False)
             ctx["mp"] = mp
             ctx["en"] = en
             ctx["priors"] = priors

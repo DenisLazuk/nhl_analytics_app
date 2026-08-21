@@ -18,8 +18,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from nhl_store import (  # noqa: E402
+    build_projections,
     db_path,
+    get_projected_goalies,
     init_schema,
+    load_injuries,
     sync_date,
     sync_range,
     table_counts,
@@ -38,6 +41,9 @@ def main() -> None:
     sync_p.add_argument("--to", dest="date_to", type=date.fromisoformat, help="range end")
 
     sub.add_parser("status", help="row counts per table")
+
+    gk_p = sub.add_parser("goalies", help="show projected starters for a slate")
+    gk_p.add_argument("--date", type=date.fromisoformat, required=True)
 
     args = p.parse_args()
 
@@ -63,6 +69,20 @@ def main() -> None:
             print(f"[etl] synced {args.date_from} .. {args.date_to}: {stats}")
             return
         sync_p.error("pass --date or --from and --to")
+
+    if args.cmd == "goalies":
+        load_injuries(args.date)
+        build_projections(args.date, allow_landing=True)
+        rows = get_projected_goalies(args.date)
+        print(f"[goalies] {args.date}: {len(rows)} teams")
+        for team, g in sorted(rows.items()):
+            sv = g.get("sv_l10") if (g.get("starts_l10") or 0) >= 3 else g.get("sv_season")
+            sv_s = f"{sv:.3f}" if sv is not None else "n/a"
+            print(
+                f"  {team}: {g.get('player_name')} ({g.get('source')}) "
+                f"Sv% {sv_s} starts_l10={g.get('starts_l10')}"
+            )
+        return
 
 
 if __name__ == "__main__":

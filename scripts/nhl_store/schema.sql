@@ -91,3 +91,29 @@ CREATE TABLE IF NOT EXISTS team_form (
 );
 
 CREATE INDEX IF NOT EXISTS idx_team_form_asof ON team_form(asof_date);
+
+CREATE TABLE IF NOT EXISTS projected_goalies (
+    slate_date      TEXT NOT NULL,
+    game_id         INTEGER NOT NULL REFERENCES games(game_id),
+    team_abbrev     TEXT NOT NULL REFERENCES teams(abbrev),
+    player_id       INTEGER,
+    player_name     TEXT,
+    source          TEXT NOT NULL,
+    sv_season       REAL,
+    sv_l10          REAL,
+    starts_l10      INTEGER,
+    synced_at       TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (slate_date, game_id, team_abbrev)
+);
+
+CREATE INDEX IF NOT EXISTS idx_projected_goalies_slate ON projected_goalies(slate_date);
+
+CREATE TABLE IF NOT EXISTS injury_flags (
+    slate_date      TEXT NOT NULL,
+    team_abbrev     TEXT NOT NULL REFERENCES teams(abbrev),
+    player_name     TEXT NOT NULL,
+    impact          REAL NOT NULL,
+    note            TEXT,
+    synced_at       TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (slate_date, team_abbrev, player_name)
+);

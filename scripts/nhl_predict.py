@@ -239,6 +239,11 @@ class TeamState:
     motiv: str | None
     gp: int
     rest_days: int | None
+    goalie_name: str | None = None
+    goalie_sv: float | None = None
+    sv_source: str = "team"
+    injury_impact: float = 0.0
+    injury_note: str = ""
 
     @property
     def long_layoff(self) -> bool:
@@ -247,7 +252,9 @@ class TeamState:
 
 def build_state(abbrev: str, standings: dict, summary: dict, mp: pd.DataFrame,
                 en: pd.DataFrame, priors: dict, slate_date: date,
-                played_yesterday: set[str]) -> TeamState:
+                played_yesterday: set[str],
+                goalie_info: dict | None = None,
+                injury_info: dict | None = None) -> TeamState:
     st = standings.get(abbrev) or {
         "record": "0-0-0", "l10_record": "0-0-0", "l10_pts_pct": 0.5, "motiv": None}
     prior = priors.get(abbrev, priors["__league__"])
@@ -268,6 +275,18 @@ def build_state(abbrev: str, standings: dict, summary: dict, mp: pd.DataFrame,
     else:  # season not started for this team: pure prior
         cur = {k: prior[k] for k in ("gf_pg", "ga_pg", "pp", "pk", "sv")}
 
+    gk = goalie_info or {}
+    sv_source = "team"
+    goalie_name = None
+    goalie_sv = None
+    if gk.get("effective_sv") is not None:
+        cur["sv"] = gk["effective_sv"]
+        sv_source = "goalie"
+        goalie_name = gk.get("player_name")
+        goalie_sv = gk.get("sv_l10") if (gk.get("starts_l10") or 0) >= 3 else gk.get("sv_season")
+
+    inj = injury_info or {}
+
     return TeamState(
         abbrev=abbrev, record=st["record"], l10_record=st["l10_record"],
         l10_pts_pct=st["l10_pts_pct"],
@@ -284,6 +303,11 @@ def build_state(abbrev: str, standings: dict, summary: dict, mp: pd.DataFrame,
         motiv=st.get("motiv"),
         gp=gp,
         rest_days=f["rest_days"],
+        goalie_name=goalie_name,
+        goalie_sv=goalie_sv,
+        sv_source=sv_source,
+        injury_impact=float(inj.get("impact", 0.0)),
+        injury_note=str(inj.get("note", "")),
     )
 
 
@@ -299,6 +323,7 @@ def predict(h: TeamState, a: TeamState, league_en: float) -> dict:
         "b2b": -B2B_PEN * h.b2b + B2B_PEN * a.b2b,
         "rust": -RUST_PEN * h.long_layoff + RUST_PEN * a.long_layoff,
         "motiv": MOTIV_PEN[h.motiv] - MOTIV_PEN[a.motiv],
+        "injury": h.injury_impact - a.injury_impact,
     }
     delta = DELTA_SCALE * sum(contribs.values())
     p_home = 1.0 / (1.0 + math.exp(-delta))
@@ -346,8 +371,15 @@ def why_factors(h: TeamState, a: TeamState, contribs: dict) -> list[str]:
                         f"(PP {t.pp:.1%} / PK {t.pk:.1%})")
     c = contribs["save"]
     t, o = (h, a) if c > 0 else (a, h)
-    texts["save"] = (f"{t.abbrev} goaltending edge "
-                     f"(team Sv% {t.sv:.3f} vs {o.sv:.3f})")
+    if t.sv_source == "goalie" and t.goalie_name:
+        sv_show = t.goalie_sv if t.goalie_sv is not None else t.sv
+        texts["save"] = (
+            f"{t.abbrev} projected starter {t.goalie_name} "
+            f"(Sv% {sv_show:.3f})"
+        )
+    else:
+        texts["save"] = (f"{t.abbrev} goaltending edge "
+                         f"(team Sv% {t.sv:.3f} vs {o.sv:.3f})")
     c = contribs["l10pts"]
     t, o = (h, a) if c > 0 else (a, h)
     texts["l10pts"] = f"{t.abbrev} hotter form ({t.l10_record} vs {o.l10_record} last 10)"
@@ -361,6 +393,8 @@ def why_factors(h: TeamState, a: TeamState, contribs: dict) -> list[str]:
         key=lambda k: abs(contribs[k]), reverse=True)
     out = [texts[k] for k in ranked[:4]]
     for t in (h, a):
+        if abs(t.injury_impact) >= 0.03:
+            out.append(f"{t.abbrev} injury flag ({t.injury_note or 'manual'})")
         if t.motiv:
             out.append(f"{t.abbrev} {MOTIV_TEXT[t.motiv]}")
         if t.b2b:
@@ -452,7 +486,32 @@ def season_for(slate_date: date) -> int:
     return slate_date.year - 1 if slate_date.month < 9 else slate_date.year
 
 
-def load_context(slate_date: date, refresh: bool = False, use_db: bool | None = None) -> dict:
+def _load_goalie_injury_ctx(
+    slate_date: date,
+    use_db: bool | None,
+    *,
+    allow_landing: bool = True,
+) -> tuple[dict, dict]:
+    try:
+        from nhl_store import build_projections, load_injuries
+        from nhl_store.readers import get_injuries, get_projected_goalies
+
+        if _resolve_use_db(slate_date, use_db):
+            _ensure_db_snapshot(slate_date)
+        load_injuries(slate_date)
+        build_projections(slate_date, allow_landing=allow_landing)
+        return get_projected_goalies(slate_date), get_injuries(slate_date)
+    except ImportError:
+        return {}, {}
+
+
+def load_context(
+    slate_date: date,
+    refresh: bool = False,
+    use_db: bool | None = None,
+    *,
+    allow_landing: bool = True,
+) -> dict:
     """Everything needed to predict a slate on the given date."""
     season = season_for(slate_date)
     asof = slate_date - timedelta(days=1)
@@ -463,6 +522,9 @@ def load_context(slate_date: date, refresh: bool = False, use_db: bool | None = 
     mp = load_moneypuck_season(season, refresh=refresh)
     en = load_en_goals(season, mp, refresh=refresh)
     priors = get_priors(season - 1, refresh=False)
+    goalies, injuries = _load_goalie_injury_ctx(
+        slate_date, use_db, allow_landing=allow_landing,
+    )
     return {
         "slate_date": slate_date,
         "standings": standings,
@@ -472,14 +534,20 @@ def load_context(slate_date: date, refresh: bool = False, use_db: bool | None = 
         "priors": priors,
         "league_en": league_en_asof(en, slate_date),
         "played_yesterday": teams_played_on(asof, use_db=use_db),
+        "goalies": goalies,
+        "injuries": injuries,
     }
 
 
 def predict_game(ctx: dict, home: str, away: str) -> dict:
+    gk = ctx.get("goalies") or {}
+    inj = ctx.get("injuries") or {}
     h = build_state(home, ctx["standings"], ctx["summary"], ctx["mp"], ctx["en"],
-                    ctx["priors"], ctx["slate_date"], ctx["played_yesterday"])
+                    ctx["priors"], ctx["slate_date"], ctx["played_yesterday"],
+                    goalie_info=gk.get(home), injury_info=inj.get(home))
     a = build_state(away, ctx["standings"], ctx["summary"], ctx["mp"], ctx["en"],
-                    ctx["priors"], ctx["slate_date"], ctx["played_yesterday"])
+                    ctx["priors"], ctx["slate_date"], ctx["played_yesterday"],
+                    goalie_info=gk.get(away), injury_info=inj.get(away))
     pred = predict(h, a, ctx["league_en"])
     lean = h.abbrev if pred["p_home"] >= 0.5 else a.abbrev
     return {"h": h, "a": a, "pred": pred, "lean": lean}

@@ -106,3 +106,49 @@ def teams_played_on(d: date, *, path: Path | None = None) -> set[str]:
         teams.add(r["home_abbrev"])
         teams.add(r["away_abbrev"])
     return teams
+
+
+def get_projected_goalies(slate_date: date, *, path: Path | None = None) -> dict[str, dict]:
+    """Keyed by team_abbrev; latest projection if multiple games same day."""
+    with connect(path) as conn:
+        rows = conn.execute(
+            """
+            SELECT * FROM projected_goalies
+            WHERE slate_date = ? AND player_id IS NOT NULL
+            ORDER BY game_id
+            """,
+            (slate_date.isoformat(),),
+        ).fetchall()
+    out: dict[str, dict] = {}
+    for r in rows:
+        sv_l10, sv_season = r["sv_l10"], r["sv_season"]
+        effective = sv_l10 if (r["starts_l10"] or 0) >= 3 and sv_l10 is not None else sv_season
+        out[r["team_abbrev"]] = {
+            "game_id": r["game_id"],
+            "player_id": r["player_id"],
+            "player_name": r["player_name"],
+            "source": r["source"],
+            "sv_season": sv_season,
+            "sv_l10": sv_l10,
+            "starts_l10": r["starts_l10"],
+            "effective_sv": effective,
+        }
+    return out
+
+
+def get_injuries(slate_date: date, *, path: Path | None = None) -> dict[str, dict]:
+    with connect(path) as conn:
+        rows = conn.execute(
+            "SELECT * FROM injury_flags WHERE slate_date = ?",
+            (slate_date.isoformat(),),
+        ).fetchall()
+    out: dict[str, dict] = {}
+    for r in rows:
+        team = r["team_abbrev"]
+        if team not in out or abs(r["impact"]) > abs(out[team]["impact"]):
+            out[team] = {
+                "player_name": r["player_name"],
+                "impact": r["impact"],
+                "note": r["note"] or "",
+            }
+    return out

@@ -13,6 +13,7 @@ from nhl_api import (
 )
 
 from .db import connect, init_schema
+from .goalies import build_projections, load_injuries
 
 _FINAL_STATES = frozenset({"OFF", "FINAL"})
 
@@ -259,12 +260,20 @@ def sync_date(slate_date: date, *, path: Path | None = None) -> dict[str, int]:
         if standings:
             stats["team_form"] = _upsert_team_form(conn, slate_date, asof, standings, summary)
         conn.commit()
+    load_injuries(slate_date, path=path)
+    stats["projections"] = build_projections(slate_date, path=path)
+    stats["injuries"] = len(_injury_rows(slate_date))
     return stats
+
+
+def _injury_rows(slate_date: date) -> list:
+    from .goalies import _read_manual_injuries
+    return _read_manual_injuries(slate_date)
 
 
 def sync_range(start: date, end: date, *, path: Path | None = None) -> dict[str, int]:
     """Sync every calendar day in [start, end] inclusive."""
-    totals = {"days": 0, "games": 0, "team_form": 0, "boxscores": 0}
+    totals = {"days": 0, "games": 0, "team_form": 0, "boxscores": 0, "projections": 0, "injuries": 0}
     d = start
     while d <= end:
         day = sync_date(d, path=path)
@@ -272,5 +281,7 @@ def sync_range(start: date, end: date, *, path: Path | None = None) -> dict[str,
         totals["games"] += day["games"]
         totals["team_form"] += day["team_form"]
         totals["boxscores"] += day["boxscores"]
+        totals["projections"] += day.get("projections", 0)
+        totals["injuries"] += day.get("injuries", 0)
         d += timedelta(days=1)
     return totals

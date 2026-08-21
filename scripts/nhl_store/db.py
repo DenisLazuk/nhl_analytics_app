@@ -42,7 +42,7 @@ def init_schema(path: Path | None = None) -> Path:
 
 
 def table_counts(path: Path | None = None) -> dict[str, int]:
-    tables = ("teams", "games", "players", "goalies", "team_form")
+    tables = ("teams", "games", "players", "goalies", "team_form", "projected_goalies", "injury_flags")
     out: dict[str, int] = {}
     with connect(path) as conn:
         for t in tables:
