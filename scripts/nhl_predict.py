@@ -21,8 +21,6 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import difflib
-import hashlib
 import io
 import json
 import math
@@ -35,9 +33,15 @@ from pathlib import Path
 import pandas as pd
 import requests
 
-UA = {"User-Agent": "Mozilla/5.0 (NHL Analytics App v0.1)"}
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-API_CACHE_DIR = DATA_DIR / "api_cache"
+from nhl_api import (
+    DATA_DIR,
+    get_json,
+    get_slate as api_get_slate,
+    get_standings as api_get_standings,
+    get_team_summary,
+    get_team_summary_asof as api_get_team_summary_asof,
+    teams_played_on as api_teams_played_on,
+)
 
 MP_GBG_URL = "https://moneypuck.com/moneypuck/playerData/careers/gameByGame/all_teams.csv"
 MP_SHOTS_URL = "https://moneypuck.com/moneypuck/playerData/shots/shots_{season}.zip"
@@ -49,7 +53,6 @@ MP_USECOLS = [
 ]
 # Old-style MoneyPuck codes -> standard abbrevs
 MP_CODE_FIX = {"T.B": "TBL", "N.J": "NJD", "S.J": "SJS", "L.A": "LAK"}
-NAME_ALIASES = {"Utah Hockey Club": "UTA", "Utah Mammoth": "UTA"}
 
 # --- Model weights (logit scale) - hand-tuned v0.1, see METRICS.md ---
 W_XG5V5 = 6.0        # season 5v5 xG% (score/venue adjusted, shrunk)
@@ -71,143 +74,7 @@ LEAGUE_EN_DEFAULT = 0.30  # expected EN goals per game before enough season data
 TOTAL_W_SEASON = 0.7      # season vs last-15 blend for scoring rates
 TOTAL_W_GOALS = 0.65      # goals-based vs xG-based blend for the total
 
-
-def get_json(url: str, params: dict | None = None, use_cache: bool = True) -> dict:
-    """GET with a local file cache (all our queries are historical snapshots)."""
-    key = hashlib.md5(f"{url}|{json.dumps(params, sort_keys=True)}".encode()).hexdigest()
-    cache = API_CACHE_DIR / f"{key}.json"
-    if use_cache and cache.exists():
-        return json.loads(cache.read_text(encoding="utf-8"))
-    r = requests.get(url, params=params, headers=UA, timeout=60)
-    r.raise_for_status()
-    data = r.json()
-    if use_cache:
-        API_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        cache.write_text(json.dumps(data), encoding="utf-8")
-    return data
-
-
-# ---------------------------------------------------------------- NHL api-web
-
-def get_slate(slate_date: date) -> list[dict]:
-    """Regular-season games scheduled on the slate date (NHL/ET calendar date)."""
-    d = get_json(f"https://api-web.nhle.com/v1/score/{slate_date.isoformat()}")
-    games = []
-    for g in d.get("games", []):
-        if g.get("gameType", 2) != 2:
-            continue
-        games.append({
-            "home": g["homeTeam"]["abbrev"],
-            "away": g["awayTeam"]["abbrev"],
-            "home_score": g["homeTeam"].get("score"),
-            "away_score": g["awayTeam"].get("score"),
-            "outcome": (g.get("gameOutcome") or {}).get("lastPeriodType"),
-            "state": g.get("gameState"),
-        })
-    return games
-
-
-def get_standings(asof: date) -> dict[str, dict]:
-    """Standings snapshot after all games of `asof` date, with playoff-race motivation."""
-    d = get_json(f"https://api-web.nhle.com/v1/standings/{asof.isoformat()}")
-    out = {}
-    for row in d.get("standings", []):
-        abbrev = row["teamAbbrev"]["default"]
-        l10_gp = row.get("l10Wins", 0) + row.get("l10Losses", 0) + row.get("l10OtLosses", 0)
-        l10_pts = 2 * row.get("l10Wins", 0) + row.get("l10OtLosses", 0)
-        out[abbrev] = {
-            "name": row["teamName"]["default"],
-            "gp": row.get("gamesPlayed", 0),
-            "points": row.get("points", 0),
-            "conference": row.get("conferenceAbbrev", "?"),
-            "clinch": row.get("clinchIndicator", ""),
-            "record": f"{row.get('wins', 0)}-{row.get('losses', 0)}-{row.get('otLosses', 0)}",
-            "point_pct": row.get("pointPctg", 0.5),
-            "l10_record": f"{row.get('l10Wins', 0)}-{row.get('l10Losses', 0)}-{row.get('l10OtLosses', 0)}",
-            "l10_pts_pct": (l10_pts / (2 * l10_gp)) if l10_gp else 0.5,
-        }
-    add_motivation(out)
-    return out
-
-
-def add_motivation(standings: dict[str, dict]) -> None:
-    """Playoff-race status per team: out / fading / safe / None (in the race)."""
-    by_conf: dict[str, list[int]] = {}
-    for st in standings.values():
-        by_conf.setdefault(st["conference"], []).append(st["points"])
-    for st in standings.values():
-        pts_sorted = sorted(by_conf[st["conference"]], reverse=True)
-        line = pts_sorted[7] if len(pts_sorted) >= 8 else 0    # 8th seed proxy
-        ninth = pts_sorted[8] if len(pts_sorted) >= 9 else 0
-        remaining = max(82 - st["gp"], 0)
-        behind = line - st["points"]
-        lead = st["points"] - ninth
-        if st["clinch"] == "e" or behind > 2 * remaining:
-            st["motiv"] = "out"
-        elif behind > 1.2 * remaining:
-            st["motiv"] = "fading"
-        elif st["clinch"] in ("x", "y", "p", "z") or lead > 2 * remaining:
-            st["motiv"] = "safe"
-        else:
-            st["motiv"] = None
-
-
-def teams_played_on(d: date) -> set[str]:
-    games = get_slate(d)
-    return {g["home"] for g in games} | {g["away"] for g in games}
-
-
-# ------------------------------------------------------------- NHL stats REST
-
-def _map_franchise(fname: str, name_to_abbrev: dict[str, str]) -> str | None:
-    if fname in name_to_abbrev:
-        return name_to_abbrev[fname]
-    if fname in NAME_ALIASES:
-        return NAME_ALIASES[fname]
-    match = difflib.get_close_matches(fname, list(name_to_abbrev), n=1, cutoff=0.4)
-    return name_to_abbrev[match[0]] if match else None
-
-
-def get_team_summary(date_from: str, date_to: str,
-                     standings: dict[str, dict]) -> dict[str, dict]:
-    """Team summary aggregated over regular-season games in [date_from, date_to]."""
-    params = {
-        "isAggregate": "true",
-        "isGame": "true",
-        "limit": "-1",
-        "cayenneExp": (
-            f"gameDate<='{date_to} 23:59:59' and gameDate>='{date_from}' and gameTypeId=2"
-        ),
-    }
-    d = get_json("https://api.nhle.com/stats/rest/en/team/summary", params=params)
-    name_to_abbrev = {v["name"]: k for k, v in standings.items()}
-    out = {}
-    for row in d.get("data", []):
-        abbrev = _map_franchise(row.get("franchiseName", ""), name_to_abbrev)
-        if abbrev is None:
-            continue
-        sa_pg = row.get("shotsAgainstPerGame") or 0.0
-        ga_pg = row.get("goalsAgainstPerGame") or 0.0
-        out[abbrev] = {
-            "gp": row.get("gamesPlayed", 0),
-            "gf_pg": row.get("goalsForPerGame", 0.0),
-            "ga_pg": ga_pg,
-            "sf_pg": row.get("shotsForPerGame", 0.0),
-            "sa_pg": sa_pg,
-            "pp": row.get("powerPlayPct", 0.0),
-            "pk": row.get("penaltyKillPct", 0.0),
-            "fow": row.get("faceoffWinPct", 0.0),
-            "sv": (1.0 - ga_pg / sa_pg) if sa_pg else 0.9,
-        }
-    return out
-
-
-def get_team_summary_asof(slate_date: date, standings: dict[str, dict]) -> dict[str, dict]:
-    cutoff = (slate_date - timedelta(days=1)).isoformat()
-    return get_team_summary(f"{slate_date.year - 1}-09-01", cutoff, standings)
-
-
-# ------------------------------------------------------------------ MoneyPuck
+UA = {"User-Agent": "Mozilla/5.0 (NHL Analytics App v0.1)"}
 
 def load_moneypuck_season(season: int, refresh: bool = False) -> pd.DataFrame:
     """Game-by-game team data for one season (cached locally after first download)."""
@@ -506,16 +373,93 @@ def why_factors(h: TeamState, a: TeamState, contribs: dict) -> list[str]:
 
 # ----------------------------------------------------------------- Slate glue
 
+def _resolve_use_db(slate_date: date, use_db: bool | None) -> bool:
+    if use_db is False:
+        return False
+    try:
+        from nhl_store import db_exists, has_team_form
+    except ImportError:
+        return False
+    if not db_exists():
+        return False
+    if use_db is True:
+        return True
+    return has_team_form(slate_date)
+
+
+def _ensure_db_snapshot(slate_date: date) -> None:
+    from nhl_store import has_team_form, sync_date
+    from nhl_store.readers import get_slate as store_get_slate
+
+    if has_team_form(slate_date) and store_get_slate(slate_date):
+        return
+    print(f"[data] auto-sync SQLite snapshot for {slate_date}", file=sys.stderr)
+    sync_date(slate_date)
+
+
+def get_slate(slate_date: date, *, use_db: bool | None = None) -> list[dict]:
+    if _resolve_use_db(slate_date, use_db):
+        from nhl_store.readers import get_slate as store_get_slate
+
+        _ensure_db_snapshot(slate_date)
+        rows = store_get_slate(slate_date)
+        if rows:
+            return rows
+    return api_get_slate(slate_date)
+
+
+def get_standings(asof: date, *, slate_date: date | None = None, use_db: bool | None = None) -> dict[str, dict]:
+    sd = slate_date or (asof + timedelta(days=1))
+    if _resolve_use_db(sd, use_db):
+        from nhl_store.readers import get_standings as store_get_standings
+
+        _ensure_db_snapshot(sd)
+        rows = store_get_standings(sd)
+        if rows:
+            return rows
+    return api_get_standings(asof)
+
+
+def get_team_summary_asof(
+    slate_date: date,
+    standings: dict[str, dict],
+    *,
+    use_db: bool | None = None,
+) -> dict[str, dict]:
+    if _resolve_use_db(slate_date, use_db):
+        from nhl_store.readers import get_team_summary as store_get_team_summary
+
+        _ensure_db_snapshot(slate_date)
+        rows = store_get_team_summary(slate_date)
+        if rows:
+            return rows
+    return api_get_team_summary_asof(slate_date, standings)
+
+
+def teams_played_on(d: date, *, use_db: bool | None = None) -> set[str]:
+    sd = d + timedelta(days=1)
+    if _resolve_use_db(sd, use_db):
+        from nhl_store.readers import teams_played_on as store_teams_played_on
+
+        _ensure_db_snapshot(sd)
+        teams = store_teams_played_on(d)
+        if teams:
+            return teams
+    return api_teams_played_on(d)
+
+
 def season_for(slate_date: date) -> int:
     return slate_date.year - 1 if slate_date.month < 9 else slate_date.year
 
 
-def load_context(slate_date: date, refresh: bool = False) -> dict:
+def load_context(slate_date: date, refresh: bool = False, use_db: bool | None = None) -> dict:
     """Everything needed to predict a slate on the given date."""
     season = season_for(slate_date)
     asof = slate_date - timedelta(days=1)
-    standings = get_standings(asof)
-    summary = get_team_summary_asof(slate_date, standings) if standings else {}
+    if _resolve_use_db(slate_date, use_db):
+        _ensure_db_snapshot(slate_date)
+    standings = get_standings(asof, slate_date=slate_date, use_db=use_db)
+    summary = get_team_summary_asof(slate_date, standings, use_db=use_db) if standings else {}
     mp = load_moneypuck_season(season, refresh=refresh)
     en = load_en_goals(season, mp, refresh=refresh)
     priors = get_priors(season - 1, refresh=False)
@@ -527,7 +471,7 @@ def load_context(slate_date: date, refresh: bool = False) -> dict:
         "en": en,
         "priors": priors,
         "league_en": league_en_asof(en, slate_date),
-        "played_yesterday": teams_played_on(asof),
+        "played_yesterday": teams_played_on(asof, use_db=use_db),
     }
 
 
@@ -558,13 +502,16 @@ def main() -> None:
     ap.add_argument("--games", help="HOME-AWAY pairs, e.g. BUF-NYI,WSH-PHI (default: full slate)")
     ap.add_argument("--compare", action="store_true", help="compare with actual results")
     ap.add_argument("--refresh-cache", action="store_true", help="re-download MoneyPuck data")
+    ap.add_argument("--use-db", action="store_true", help="read standings/slate from SQLite")
+    ap.add_argument("--no-db", action="store_true", help="force NHL API instead of SQLite")
     args = ap.parse_args()
 
     slate_date = date.fromisoformat(args.date)
+    use_db = False if args.no_db else (True if args.use_db else None)
     print(f"[data] snapshot of team stats as of end of {slate_date - timedelta(days=1)} "
           f"(games strictly before {slate_date})", file=sys.stderr)
-    slate = get_slate(slate_date)
-    ctx = load_context(slate_date, refresh=args.refresh_cache)
+    slate = get_slate(slate_date, use_db=use_db)
+    ctx = load_context(slate_date, refresh=args.refresh_cache, use_db=use_db)
 
     if args.games:
         wanted = parse_games_arg(args.games)

@@ -21,44 +21,41 @@ import pandas as pd
 from nhl_predict import (
     DATA_DIR,
     get_slate,
-    get_standings,
-    get_team_summary_asof,
-    get_priors,
-    league_en_asof,
-    load_en_goals,
-    load_moneypuck_season,
+    load_context,
     predict_game,
     season_for,
-    teams_played_on,
 )
 
 
-def run_backtest(start: date, end: date) -> pd.DataFrame:
+def run_backtest(start: date, end: date, *, use_db: bool | None = None) -> pd.DataFrame:
     season = season_for(start)
     print(f"[backtest] season {season}, dates {start} .. {end}", file=sys.stderr)
-    mp = load_moneypuck_season(season)
-    en = load_en_goals(season, mp)
-    priors = get_priors(season - 1)
+    if use_db:
+        try:
+            from nhl_store import db_exists, sync_range
+
+            if not db_exists():
+                print("[backtest] initializing SQLite store", file=sys.stderr)
+            sync_range(start, end)
+        except ImportError:
+            print("[backtest] nhl_store unavailable, falling back to API", file=sys.stderr)
+            use_db = False
+
+    mp_ctx = load_context(start, use_db=use_db)
+    mp = mp_ctx["mp"]
+    en = mp_ctx["en"]
+    priors = mp_ctx["priors"]
 
     rows = []
     d = start
     while d <= end:
-        slate = [g for g in get_slate(d)
+        slate = [g for g in get_slate(d, use_db=use_db)
                  if g["home_score"] is not None and g["state"] in ("OFF", "FINAL")]
         if slate:
-            asof = d - timedelta(days=1)
-            standings = get_standings(asof)
-            summary = get_team_summary_asof(d, standings) if standings else {}
-            ctx = {
-                "slate_date": d,
-                "standings": standings,
-                "summary": summary,
-                "mp": mp,
-                "en": en,
-                "priors": priors,
-                "league_en": league_en_asof(en, d),
-                "played_yesterday": teams_played_on(asof),
-            }
+            ctx = load_context(d, use_db=use_db)
+            ctx["mp"] = mp
+            ctx["en"] = en
+            ctx["priors"] = priors
             for g in slate:
                 r = predict_game(ctx, g["home"], g["away"])
                 pred = r["pred"]
@@ -137,11 +134,14 @@ def main() -> None:
     ap.add_argument("--start", default="2025-10-01")
     ap.add_argument("--end", default="2026-04-30")
     ap.add_argument("--out", default=None, help="CSV path for per-game results")
+    ap.add_argument("--use-db", action="store_true", help="sync/read slate and team stats from SQLite")
+    ap.add_argument("--no-db", action="store_true", help="force NHL API instead of SQLite")
     args = ap.parse_args()
 
     start = date.fromisoformat(args.start)
     end = date.fromisoformat(args.end)
-    df = run_backtest(start, end)
+    use_db = False if args.no_db else (True if args.use_db else None)
+    df = run_backtest(start, end, use_db=use_db)
     if df.empty:
         print("no graded games in range", file=sys.stderr)
         return

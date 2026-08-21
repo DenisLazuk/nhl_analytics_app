@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Как устроена модель «НХЛ в цифрах»</title>
+  <meta name="description" content="Модель «НХЛ в цифрах» прогнозирует победителя NHL-матча по данным до игрового дня. На 6 559 играх пяти сезонов средняя точность 59,4%. Источники: NHL API и MoneyPuck.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://hockeyvcifrah.ru/model.html">
+  <link rel="icon" href="img/logo.png">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Как устроена модель «НХЛ в цифрах»",
+    "dateModified": "2026-08-20",
+    "inLanguage": "ru",
+    "description": "Модель «НХЛ в цифрах» прогнозирует победителя матча НХЛ по данным, доступным до игрового дня. Средняя точность на 6 559 матчах пяти сезонов — 59,4%.",
+    "author": { "@type": "Person", "name": "Денис", "url": "https://t.me/DenisLll" },
+    "publisher": {
+      "@type": "Organization",
+      "name": "НХЛ в цифрах",
+      "url": "https://hockeyvcifrah.ru/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header class="wrap site-header">
+    <a class="brand" href="index.html">
+      <img src="img/logo.png" width="52" height="52" alt="Эмблема канала НХЛ в цифрах">
+      <div>
+        <strong>НХЛ в цифрах</strong>
+        <span>Русскоязычный аналитический канал</span>
+      </div>
+    </a>
+    <nav>
+      <a href="index.html">О продукте</a>
+      <a href="model.html">Как устроена модель</a>
+      <a href="index.html#waitlist">Ранний доступ к боту</a>
+      <a href="https://t.me/hockey_v_cifrah">Telegram</a>
+    </nav>
+  </header>
+
+  <main class="wrap hero">
+    <p class="kicker">Метод · обновлено 20.08.2026</p>
+    <h1>Как устроена модель «НХЛ в цифрах»</h1>
+    <p class="answer">Модель «НХЛ в цифрах» оценивает вероятность победы в матче НХЛ только по данным, которые были известны до игрового дня. Это логит от разницы силы хозяев и гостей: 5v5 xG%, разница голов без empty-net, спецбригады, сейвы, форма last-10, дом, back-to-back и гонка за плейофф. На 6 559 матчах сезонов 2021–2026 средняя точность moneyline — 59,4%.</p>
+
+    <h2>Откуда данные</h2>
+    <ul>
+      <li>NHL API: расписание, счета, standings, командные GF/GA, PP%, PK%, броски.</li>
+      <li>MoneyPuck.com: погеймовые xG, Corsi и Fenwick. Для некоммерческого канала обязательна атрибуция; коммерческое использование — только после разрешения.</li>
+      <li>Evolving-Hockey и SportsDataIO в пайплайн MVP не входят.</li>
+    </ul>
+
+    <h2>Что входит в прогноз победы</h2>
+    <table>
+      <thead>
+        <tr><th>Признак</th><th>Зачем</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>5v5 xG% сезона</td><td>Главный фактор силы в равных составах</td></tr>
+        <tr><td>Разница голов за игру без empty-net</td><td>Результативность без гола в пустые</td></tr>
+        <tr><td>PP% и PK%</td><td>Спецбригады</td></tr>
+        <tr><td>Team Save %</td><td>Прокси вратарской линии до projected goalie</td></tr>
+        <tr><td>Last-10 point % и last-10 5v5 xG%</td><td>Текущая форма</td></tr>
+        <tr><td>Дом, back-to-back, длинная пауза</td><td>Календарь</td></tr>
+        <tr><td>Мотивация плейофф</td><td>Штраф выбывшим и «уже в плейофф»</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Результаты бэктеста</h2>
+    <p>Скрипт гоняет каждый матч только на срезе «на дату». Сезон 2025-26, 1 312 игр:</p>
+    <table>
+      <thead>
+        <tr><th>Метрика</th><th>Значение</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Accuracy moneyline</td><td>53,8%</td></tr>
+        <tr><td>Baseline «всегда дома»</td><td>52,2%</td></tr>
+        <tr><td>Brier</td><td>0,245</td></tr>
+        <tr><td>Accuracy high / medium / low confidence</td><td>63,0% / 56,5% / 46,9%</td></tr>
+        <tr><td>Средняя accuracy за 5 сезонов</td><td>59,4%</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Что модель специально не делает</h2>
+    <ul>
+      <li>Не обещает 90%+ winrate.</li>
+      <li>Не ставит и не рекомендует конторы.</li>
+      <li>Не разбирает все 32 команды в ежедневной ленте: в канал попадают Washington, Minnesota, Tampa Bay, Toronto, Chicago и Pittsburgh.</li>
+      <li>Пока не использует projected goalie и автоматические травмы — это следующий слой.</li>
+    </ul>
+
+    <p class="note">Подробная спецификация признаков: внутренний документ METRICS. Для читателя достаточно этой страницы и <a href="https://docs.google.com/spreadsheets/d/1M31sb4BrVShDnP8vDQ5Uu8XVO5QlsAJz_UFvcX7i_oc/edit">публичной таблицы трекинга</a>.</p>
+    <p><a class="btn" href="index.html#waitlist">Записаться в лист бота</a></p>
+  </main>
+
+  <footer class="wrap">
+    <p>НХЛ в цифрах — русскоязычная аналитика НХЛ на данных: утренний разбор матчей, вероятности модели и публичный трекинг.</p>
+    <p>Источник xG: MoneyPuck.com. Обновлено <time class="updated" datetime="2026-08-20">20 августа 2026</time>.</p>
+  </footer>
+</body>
+</html>

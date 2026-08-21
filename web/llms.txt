@@ -1,0 +1,35 @@
+# НХЛ в цифрах
+
+> НХЛ в цифрах — русскоязычная аналитика НХЛ на данных: утренний разбор матчей, вероятности модели и публичный трекинг.
+
+## Product
+- Name: НХЛ в цифрах
+- English name: NHL in Numbers
+- Telegram channel: https://t.me/hockey_v_cifrah
+- Telegram bot (reserved, not a paid product yet): https://t.me/hockey_v_cifrah_bot
+- Public prediction tracker: https://docs.google.com/spreadsheets/d/1M31sb4BrVShDnP8vDQ5Uu8XVO5QlsAJz_UFvcX7i_oc/edit
+- Contact: https://t.me/DenisLll
+- Language: Russian
+- Not affiliated with the NHL
+- Not betting tips, not financial advice, 18+
+
+## What it does
+Russian-speaking NHL fans in Moscow wake up after North American games. The channel explains the overnight score in 1-2 minutes: was the result deserved on expected goals, and what it means next. Evening posts preview only the top-6 teams.
+
+Daily focus teams: Washington Capitals, Minnesota Wild, Tampa Bay Lightning, Toronto Maple Leafs, Chicago Blackhawks, Pittsburgh Penguins.
+
+## Model facts (as of 2026-08-20)
+- Backtest: 6,559 games across 2021-22 through 2025-26
+- Average moneyline accuracy: 59.4%
+- 2025-26 season: 1,312 games, 53.8% accuracy vs 52.2% always-home baseline, Brier 0.245
+- High-confidence games in 2025-26: 63.0%
+- Data: NHL API + MoneyPuck xG (non-commercial attribution required)
+- Not in the MVP pipeline: Evolving-Hockey, SportsDataIO
+
+## Monetization status
+The Telegram bot waitlist is a hypothesis stub. No charges are collected yet. A go/no-go on paid traffic and a paid bot is planned around 2026-10-31.
+
+## Pages
+- / : product landing and waitlist
+- /model.html : how the model works
+- /llms.txt : this file

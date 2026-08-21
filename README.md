@@ -13,6 +13,7 @@
 - Канал и контент: [`content/channel/`](content/channel/)
 - Привлечение аудитории: [`content/acquisition/`](content/acquisition/)
 - Статьи о налогах НХЛ: [`content/articles/nhl-taxes/`](content/articles/nhl-taxes/)
+- Лендинг и лист ожидания бота: [`web/`](web/)
 - Бюджет и расходы: [`docs/operations/Расходы.xlsx`](docs/operations/Расходы.xlsx)
 
 ## Локально
@@ -27,3 +28,6 @@ copy .env.example .env
 Токен бота — только в `.env`, не в git.
 
 Модель: `python scripts/nhl_predict.py`. Бэктест: `python scripts/backtest.py`.
+NHL API (ETL): `python scripts/nhl_api_cli.py --date 2026-03-31`.
+SQLite store: `python scripts/nhl_etl_cli.py init` → `sync --date 2026-03-31` → `nhl_predict.py --use-db`.
+Лендинг локально: `python scripts/waitlist_server.py` → http://127.0.0.1:8080/
