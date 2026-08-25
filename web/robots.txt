@@ -1,6 +1,7 @@
 # Allow search and AI crawlers. Do not block GPTBot / ClaudeBot / PerplexityBot.
 User-agent: *
 Allow: /
+Disallow: /thanks.html
 
 User-agent: GPTBot
 Allow: /
@@ -29,6 +30,16 @@ Allow: /
 User-agent: Bingbot
 Allow: /
 
-Disallow: /thanks.html
+User-agent: Applebot-Extended
+Allow: /
 
-Sitemap: https://hockeyvcifrah.ru/sitemap.xml
+User-agent: meta-externalagent
+Allow: /
+
+User-agent: Amazonbot
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+Sitemap: https://hockeynumbers.app/sitemap.xml

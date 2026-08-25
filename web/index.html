@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>НХЛ в цифрах — русскоязычная аналитика НХЛ на данных</title>
-  <meta name="description" content="НХЛ в цифрах — русскоязычная аналитика НХЛ на данных: утренний разбор матчей, вероятности модели и публичный трекинг. Telegram-канал уже работает, бот — в списке раннего доступа.">
+  <title>НХЛ в вашем Telegram — аналитика матчей за 1 минуту</title>
+  <meta name="description" content="НХЛ в вашем Telegram: русскоязычная аналитика матчей за 1 минуту, прогнозы в открытой таблице до матча, утренний разбор по топ-6 команд.">
   <meta name="robots" content="index, follow">
-  <link rel="canonical" href="https://hockeyvcifrah.ru/">
+  <link rel="canonical" href="https://hockeynumbers.app/">
   <link rel="icon" href="img/logo.png">
   <link rel="stylesheet" href="css/style.css">
   <script type="application/ld+json">
@@ -15,12 +15,12 @@
     "@graph": [
       {
         "@type": "Organization",
-        "@id": "https://hockeyvcifrah.ru/#org",
+        "@id": "https://hockeynumbers.app/#org",
         "name": "НХЛ в цифрах",
         "alternateName": ["NHL in Numbers", "hockey_v_cifrah"],
-        "description": "НХЛ в цифрах — русскоязычная аналитика НХЛ на данных: утренний разбор матчей, вероятности модели и публичный трекинг.",
-        "url": "https://hockeyvcifrah.ru/",
-        "logo": "https://hockeyvcifrah.ru/img/logo.png",
+        "description": "НХЛ в вашем Telegram: аналитика матчей за 1 минуту, прогнозы в открытой таблице до матча, утренний разбор по топ-6 команд.",
+        "url": "https://hockeynumbers.app/",
+        "logo": "https://hockeynumbers.app/img/logo.png",
         "sameAs": [
           "https://t.me/hockey_v_cifrah",
           "https://t.me/hockey_v_cifrah_bot"
@@ -28,11 +28,11 @@
       },
       {
         "@type": "WebSite",
-        "@id": "https://hockeyvcifrah.ru/#site",
-        "url": "https://hockeyvcifrah.ru/",
+        "@id": "https://hockeynumbers.app/#site",
+        "url": "https://hockeynumbers.app/",
         "name": "НХЛ в цифрах",
         "inLanguage": "ru",
-        "publisher": { "@id": "https://hockeyvcifrah.ru/#org" }
+        "publisher": { "@id": "https://hockeynumbers.app/#org" }
       },
       {
         "@type": "FAQPage",
@@ -42,7 +42,7 @@
             "name": "Что такое «НХЛ в цифрах»?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "НХЛ в цифрах — русскоязычная аналитика НХЛ на данных: утренний разбор матчей, вероятности модели и публичный трекинг. Сейчас продукт живёт как Telegram-канал; бот с персональными разборами собирает лист раннего доступа и ещё не продаётся."
+              "text": "НХЛ в вашем Telegram: русскоязычная аналитика матчей за 1 минуту, прогнозы в открытой таблице до матча, утренний разбор по топ-6 команд. Сейчас продукт живёт как канал; бот собирает лист ожидания и ещё не продаётся."
             }
           },
           {
@@ -50,7 +50,7 @@
             "name": "Это канал для ставок?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Нет. Это аналитика и вероятности, а не финансовые советы и не призыв ставить. В постах нет формулировок «ставь сюда». 18+."
+              "text": "Нет. Это аналитика и вероятности, а не финансовые советы и не призыв ставить. В постах нет формулировок «ставь сюда»."
             }
           },
           {
@@ -66,15 +66,15 @@
             "name": "Какие команды в фокусе?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Ежедневная лента канала разбирает топ-6 русскоязычной аудитории: Washington Capitals, Minnesota Wild, Tampa Bay Lightning, Toronto Maple Leafs, Chicago Blackhawks и Pittsburgh Penguins."
+              "text": "Washington, Minnesota, Tampa Bay, Toronto, Chicago, Pittsburgh."
             }
           },
           {
             "@type": "Question",
-            "name": "Когда появится бот и сколько он будет стоить?",
+            "name": "Когда появится бот?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Бот не обязателен до сигналов спроса. Форма на сайте собирает ранний доступ и гипотезы о цене; с карты ничего не списывается. Решение о монетизации — после чекпойнта около 31 октября 2026 года."
+              "text": "Бот пока в разработке. Сначала канал, потом — по спросу из формы на этой странице. Запишитесь, если хотите разбор своей команды, а не ленту на шесть клубов."
             }
           }
         ]
@@ -102,18 +102,27 @@
 
   <main>
     <section class="wrap hero">
-      <p class="kicker">Telegram-продукт · медиа сейчас · бот позже</p>
-      <h1>НХЛ в цифрах — русскоязычная аналитика НХЛ на данных</h1>
-      <p class="answer">НХЛ в цифрах — русскоязычная аналитика НХЛ на данных: утренний разбор матчей, вероятности модели и публичный трекинг. Болельщик в Москве узнаёт ночной счёт и за 1–2 минуты понимает, заслуженно ли выиграла его команда. Канал уже работает. Бот с персональной выдачей собирает лист раннего доступа и пока ничего не списывает.</p>
+      <h1>НХЛ в вашем Telegram</h1>
+      <p class="answer">Русскоязычная аналитика матчей за 1 минуту: прогнозы публикуем до матча в открытой таблице, утром разбор по топ-6 команд.</p>
       <div class="cta-row">
         <a class="btn" href="https://t.me/hockey_v_cifrah">Читать канал</a>
         <a class="btn btn-ghost" href="#waitlist">Лист ожидания бота</a>
       </div>
       <div class="facts">
-        <div class="fact"><b>6 559</b><span>матчей в бэктесте, 5 сезонов</span></div>
-        <div class="fact"><b>59,4%</b><span>средняя точность moneyline</span></div>
-        <div class="fact"><b>6 команд</b><span>WSH MIN TBL TOR CHI PIT</span></div>
-        <div class="fact"><b>Открыто</b><span>прогнозы пишутся до матча</span></div>
+        <div class="fact"><b>6 559</b><span>матчей в модели, 5 сезонов</span></div>
+        <div class="fact"><b>59,4%</b><span>средняя точность</span></div>
+        <div class="fact fact-teams">
+          <div class="team-logos" aria-label="6 команд в фокусе">
+            <img src="img/teams/WSH.svg" width="48" height="48" alt="Washington Capitals">
+            <img src="img/teams/MIN.svg" width="48" height="48" alt="Minnesota Wild">
+            <img src="img/teams/TBL.svg" class="team-logo team-logo--blue" width="48" height="48" alt="Tampa Bay Lightning">
+            <img src="img/teams/TOR.svg" class="team-logo team-logo--blue" width="48" height="48" alt="Toronto Maple Leafs">
+            <img src="img/teams/CHI.svg" width="48" height="48" alt="Chicago Blackhawks">
+            <img src="img/teams/PIT.svg" width="48" height="48" alt="Pittsburgh Penguins">
+          </div>
+          <span>6 команд в фокусе</span>
+        </div>
+        <div class="fact"><b>100%</b><span>прогнозов в таблице до старта матча</span></div>
       </div>
     </section>
 
@@ -122,37 +131,22 @@
       <div class="grid-3">
         <article class="card">
           <h3>Утро: разбор ночи</h3>
-          <p>Счёт, xG и одна мысль «заслуженно ли». Проценты модели не в первом абзаце. Фокус — команды топ-6, не все 32 клуба.</p>
+          <p>Счёт, ключевые метрики, справедливость результата.</p>
         </article>
         <article class="card">
           <h3>Вечер: на что смотреть</h3>
-          <p>Короткий анонс матчей топ-6: вратарь, усталость, форма 5v5. Это не экспресс и не «ставь на хозяев».</p>
+          <p>Короткий анонс матчей топ-6: вратарь, усталость, форма при 5 на 5.</p>
         </article>
         <article class="card">
           <h3>Честный трекинг</h3>
-          <p>Каждый прогноз попадает в <a href="https://docs.google.com/spreadsheets/d/1M31sb4BrVShDnP8vDQ5Uu8XVO5QlsAJz_UFvcX7i_oc/edit">открытую таблицу</a> до факта. Попадания и промахи остаются на виду.</p>
-        </article>
-      </div>
-    </section>
-
-    <section class="wrap block" id="bot">
-      <h2>Зачем бот, если уже есть канал</h2>
-      <p class="lead">Канал проверяет спрос на утренний разбор. Бот нужен тем, кто хочет только свою команду, а не ленту на шесть клубов. Это гипотеза, не запущенный платный продукт.</p>
-      <div class="grid-2">
-        <article class="card">
-          <h3>Сейчас</h3>
-          <p>Канал <a href="https://t.me/hockey_v_cifrah">@hockey_v_cifrah</a>, зарезервированный бот <a href="https://t.me/hockey_v_cifrah_bot">@hockey_v_cifrah_bot</a>, публичный трекинг и форма ниже. Оплаты нет.</p>
-        </article>
-        <article class="card">
-          <h3>Если гипотеза подтвердится</h3>
-          <p>Персональные разборы, лог прогнозов и позже страница оплаты на этом же домене. Telegram Payments не будут единственным каналом.</p>
+          <p>Каждый прогноз попадает в <a href="https://docs.google.com/spreadsheets/d/1M31sb4BrVShDnP8vDQ5Uu8XVO5QlsAJz_UFvcX7i_oc/edit">открытую таблицу</a> до матчей. Фиксируем и попадания и промахи.</p>
         </article>
       </div>
     </section>
 
     <section class="wrap block" id="waitlist">
       <h2>Ранний доступ к боту</h2>
-      <p class="lead">Форма нужна, чтобы проверить, кому бот вообще нужен и за что люди готовы платить. Это заглушка: заявка попадает в таблицу, с карты ничего не списывается.</p>
+      <p class="lead">Бот пока в разработке. Заполните форму — так мы поймём, кому он нужен и что в нём должно быть в первую очередь.</p>
       <form id="waitlist-form" action="/api/waitlist" method="post">
         <div class="form-grid">
           <div>
@@ -164,17 +158,18 @@
             <input id="telegram" name="telegram" type="text" autocomplete="username" placeholder="@username">
           </div>
         </div>
-        <label for="team">Чья команда важнее</label>
+        <label for="team">Твоя команда</label>
         <select id="team" name="team" required>
-          <option value="">Выберите</option>
-          <option value="WSH">Washington Capitals</option>
-          <option value="MIN">Minnesota Wild</option>
-          <option value="TBL">Tampa Bay Lightning</option>
-          <option value="TOR">Toronto Maple Leafs</option>
-          <option value="CHI">Chicago Blackhawks</option>
-          <option value="PIT">Pittsburgh Penguins</option>
-          <option value="OTHER">Другая команда НХЛ</option>
+          <option value="">Выберите команду</option>
         </select>
+        <p><strong>Как сейчас следите за НХЛ?</strong></p>
+        <div class="choices">
+          <label><input type="radio" name="follow" value="telegram" required> Telegram-каналы и чаты</label>
+          <label><input type="radio" name="follow" value="highlights"> Новости и хайлайты</label>
+          <label><input type="radio" name="follow" value="stats"> Статистика: xG, Corsi и т.п.</label>
+          <label><input type="radio" name="follow" value="full_games"> Смотрю матчи целиком</label>
+          <label><input type="radio" name="follow" value="rarely"> Слежу выборочно или почти не слежу</label>
+        </div>
         <p><strong>Что хотите от бота в первую очередь</strong></p>
         <div class="choices">
           <label><input type="radio" name="job" value="morning" required> Утренний разбор «заслуженно ли»</label>
@@ -182,21 +177,10 @@
           <label><input type="radio" name="job" value="probs"> Вероятности и тотал на ближайший матч</label>
           <label><input type="radio" name="job" value="tracking"> Следить за точностью модели</label>
         </div>
-        <p><strong>Готовность платить позже</strong> — вопрос для исследования, не оферта</p>
-        <div class="choices">
-          <label><input type="radio" name="pay_signal" value="none" required> Пока не готов, хватит канала</label>
-          <label><input type="radio" name="pay_signal" value="maybe_299"> Мог бы рассмотреть до 299 ₽/мес</label>
-          <label><input type="radio" name="pay_signal" value="maybe_499"> Мог бы рассмотреть около 499 ₽/мес</label>
-          <label><input type="radio" name="pay_signal" value="maybe_999"> Мог бы рассмотреть 999 ₽/мес, если бот реально экономит время</label>
-        </div>
-        <label>
-          <input type="checkbox" name="consent" value="yes" required>
-          Согласен, что это аналитика, не ставка, и мне есть 18 лет.
-        </label>
         <p>
           <button class="btn" type="submit">Записаться в лист ожидания</button>
         </p>
-        <p id="waitlist-status" class="note">Локально заявки принимает <code>python scripts/waitlist_server.py</code>. После деплоя endpoint можно сменить в <code>web/js/config.js</code>.</p>
+        <p id="waitlist-status" class="note" hidden></p>
       </form>
     </section>
 
@@ -204,11 +188,11 @@
       <h2>Коротко по делу</h2>
       <details open>
         <summary>Что такое «НХЛ в цифрах»?</summary>
-        <p>НХЛ в цифрах — русскоязычная аналитика НХЛ на данных: утренний разбор матчей, вероятности модели и публичный трекинг. Сейчас это Telegram-канал; бот ещё не продаётся.</p>
+        <p>НХЛ в вашем Telegram: аналитика матчей за 1 минуту, прогнозы в открытой таблице до матча, утренний разбор по топ-6 команд. Сейчас это канал; бот ещё не продаётся.</p>
       </details>
       <details>
         <summary>Это канал для ставок?</summary>
-        <p>Нет. Аналитика и вероятности, не финансовые советы и не «ставь сюда». 18+.</p>
+        <p>Нет. Аналитика и вероятности, не финансовые советы и не «ставь сюда».</p>
       </details>
       <details>
         <summary>Насколько точна модель?</summary>
@@ -216,21 +200,22 @@
       </details>
       <details>
         <summary>Какие команды в фокусе?</summary>
-        <p>Washington, Minnesota, Tampa Bay, Toronto, Chicago, Pittsburgh. Критерий выбора — русскоязычная аудитория в VK, не сила клуба в таблице.</p>
+        <p>Washington, Minnesota, Tampa Bay, Toronto, Chicago, Pittsburgh.</p>
       </details>
       <details>
-        <summary>Когда бот и какая цена?</summary>
-        <p>Бот поднимаем по сигналам спроса, не по календарю. Форма выше собирает гипотезы о цене. Оплаты нет до отдельного решения после 31.10.2026.</p>
+        <summary>Когда появится бот?</summary>
+        <p>Бот пока в разработке. Сначала канал, потом — по спросу из формы на этой странице. Запишитесь, если хотите разбор своей команды, а не ленту на шесть клубов.</p>
       </details>
     </section>
   </main>
 
   <footer class="wrap">
-    <p>НХЛ в цифрах — русскоязычная аналитика НХЛ на данных: утренний разбор матчей, вероятности модели и публичный трекинг.</p>
+    <p>НХЛ в вашем Telegram — аналитика матчей за 1 минуту, прогнозы в открытой таблице, разбор по топ-6 команд.</p>
     <p>Не налоговая, юридическая и не финансовая консультация. Не аффилированы с NHL. Источник xG: MoneyPuck.com. Контакт: <a href="https://t.me/DenisLll">@DenisLll</a>.</p>
-    <p>Обновлено <time class="updated" datetime="2026-08-20">20 августа 2026</time>.</p>
+    <p>Обновлено <time class="updated" datetime="2026-08-25">25 августа 2026</time>.</p>
   </footer>
   <script src="js/config.js"></script>
+  <script src="js/teams.js"></script>
   <script src="js/waitlist.js"></script>
 </body>
 </html>

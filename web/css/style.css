@@ -132,6 +132,26 @@ h3 { margin: 0 0 8px; font-size: 18px; }
 .fact b { display: block; font-size: 26px; color: #fff; }
 .fact span { color: var(--muted); font-size: 13px; }
 
+.fact-teams .team-logos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.fact-teams .team-logos img {
+  width: 48px;
+  height: 48px;
+  display: block;
+  padding: 6px;
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 10px;
+}
+
+.fact-teams .team-logos img.team-logo--blue {
+  box-shadow: inset 0 0 0 1px rgba(0, 32, 91, 0.18);
+}
+
 .grid-2, .grid-3 {
   display: grid;
   gap: 14px;

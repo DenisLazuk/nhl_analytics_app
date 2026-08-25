@@ -44,6 +44,11 @@ def _wrap(text: str, width: int) -> str:
     return textwrap.fill(text, width=width, break_long_words=False)
 
 
+def _wrap_title(title: str, width: int) -> str:
+    parts = title.split("\n")
+    return "\n".join(_wrap(part, width) for part in parts)
+
+
 def _base_figure(
     *,
     height: float,
@@ -54,6 +59,7 @@ def _base_figure(
     subtitle_y: float = 0.885,
     takeaway_y: float = 0.066,
     source_y: float = 0.024,
+    title_wrap: int = 50,
 ) -> plt.Figure:
     fig = plt.figure(figsize=(8, height), facecolor="white")
     fig.add_artist(
@@ -68,19 +74,25 @@ def _base_figure(
             zorder=20,
         )
     )
+    wrapped_title = _wrap_title(title, title_wrap)
+    title_line_count = wrapped_title.count("\n") + 1
+    title_line_step = 0.051
+    title_bottom = 0.935 - title_line_count * title_line_step
+    effective_subtitle_y = min(subtitle_y, title_bottom - 0.030)
     fig.text(
         0.055,
         0.935,
-        title,
+        wrapped_title,
         ha="left",
         va="top",
         fontsize=19,
         fontweight="bold",
         color=ECON_DARK,
+        linespacing=1.12,
     )
     fig.text(
         0.055,
-        subtitle_y,
+        effective_subtitle_y,
         _wrap(subtitle, 88),
         ha="left",
         va="top",
@@ -124,6 +136,70 @@ def _save(fig: plt.Figure, filename: str) -> Path:
     )
     plt.close(fig)
     return path
+
+
+def _table_figure(
+    *,
+    filename: str,
+    title: str,
+    subtitle: str,
+    source: str,
+    headers: list[str],
+    rows: list[list[str]],
+    col_widths: list[float],
+    highlight_rows: set[int] | None = None,
+    height: float | None = None,
+    row_scale: float = 2.2,
+    header_fontsize: float = 8.5,
+    cell_fontsize: float = 9.0,
+) -> Path:
+    """Render a Habr-friendly table image in the article style."""
+    highlight_rows = highlight_rows or set()
+    if height is None:
+        height = 2.75 + len(rows) * 0.36
+
+    fig = _base_figure(
+        height=height,
+        title=title,
+        subtitle=subtitle,
+        source=source,
+        subtitle_y=0.868,
+        source_y=0.030,
+    )
+    table_height = min(0.72, 0.20 + len(rows) * 0.075)
+    ax = fig.add_axes([0.04, 0.12, 0.92, table_height])
+    ax.axis("off")
+
+    table = ax.table(
+        cellText=rows,
+        colLabels=headers,
+        colWidths=col_widths,
+        cellLoc="center",
+        loc="center",
+    )
+    table.auto_set_font_size(False)
+    table.set_fontsize(cell_fontsize)
+    table.scale(1, row_scale)
+
+    for col in range(len(headers)):
+        cell = table[(0, col)]
+        cell.set_facecolor(ECON_DARK)
+        cell.set_text_props(color="white", fontweight="bold", fontsize=header_fontsize)
+        cell.set_edgecolor(ECON_DARK)
+
+    for row_idx in range(1, len(rows) + 1):
+        highlight = (row_idx - 1) in highlight_rows
+        for col in range(len(headers)):
+            cell = table[(row_idx, col)]
+            cell.set_facecolor(LIGHT_BLUE_FILL if highlight else "white")
+            cell.set_edgecolor(ECON_GRID)
+            cell.set_text_props(
+                color=ECON_BLUE if highlight else ECON_DARK,
+                fontweight="bold" if highlight else "normal",
+                fontsize=cell_fontsize + (0.5 if highlight else 0),
+            )
+
+    return _save(fig, filename)
 
 
 def chart_viral_table() -> Path:
@@ -390,6 +466,278 @@ def chart_cardinal_point_case() -> Path:
     return _save(fig, "02_cardinalpoint_case_5m.jpeg")
 
 
+def chart_irs_years() -> Path:
+    """Show how 36.57% fingerprints the 2025 tax year among neighbors."""
+    years = ["2024", "2025", "2026"]
+    rates = [36.5819, 36.5702, 36.5596]
+    rounded = [36.58, 36.57, 36.56]
+    colors = [ECON_GRAY, ECON_BLUE, ECON_GRAY]
+    x = np.arange(len(years))
+
+    fig = _base_figure(
+        height=4.6,
+        title="36,57% указывает на налоговый год 2025",
+        subtitle="Федеральная эффективная ставка с $10 млн налогооблагаемого дохода, %",
+        takeaway="После округления до сотых соседние годы дают 36,58% и 36,56% — не 36,57%.",
+        source="Источник: налоговые ступени IRS. Расчёт по тем же допущениям, что и в §2.",
+        subtitle_y=0.860,
+    )
+    ax = fig.add_axes([0.12, 0.18, 0.82, 0.58])
+    bars = ax.bar(x, rates, width=0.55, color=colors, zorder=3)
+    ax.set_xticks(x)
+    ax.set_xticklabels(years, fontsize=10, color=ECON_DARK)
+    ax.set_ylabel("Эффективная ставка, %", fontsize=10, color=ECON_GRAY, labelpad=9)
+    ax.set_ylim(36.54, 36.60)
+    ax.set_yticks(np.arange(36.54, 36.601, 0.02))
+    ax.grid(axis="y", color=ECON_GRID, linewidth=0.7, zorder=0)
+    ax.set_axisbelow(True)
+    for spine in ("top", "right"):
+        ax.spines[spine].set_visible(False)
+    ax.spines["left"].set_color(ECON_GRID)
+    ax.spines["bottom"].set_color(ECON_GRID)
+    ax.tick_params(axis="both", length=0, colors=ECON_GRAY, labelsize=9)
+
+    for index, (bar, exact, rnd) in enumerate(zip(bars, rates, rounded)):
+        text_color = ECON_BLUE if colors[index] == ECON_BLUE else ECON_DARK
+        ax.text(
+            bar.get_x() + bar.get_width() / 2,
+            bar.get_height() + 0.0012,
+            f"{ru_num(exact, 4)}%\n→ {ru_num(rnd, 2)}%",
+            ha="center",
+            va="bottom",
+            fontsize=9,
+            fontweight="bold",
+            color=text_color,
+            linespacing=1.15,
+        )
+
+    ax.text(
+        1,
+        36.545,
+        "год из инфографики",
+        ha="center",
+        va="bottom",
+        fontsize=8.5,
+        fontweight="bold",
+        color=ECON_BLUE,
+    )
+
+    return _save(fig, "01_irs_year_fingerprint.jpeg")
+
+
+def chart_irs_years_table() -> Path:
+    """Tabular federal tax comparison for §3 (Habr-friendly table image)."""
+    return _table_figure(
+        filename="03_irs_years_table.jpeg",
+        title="Федеральный налог по налоговым годам",
+        subtitle="Один налогоплательщик · налогооблагаемый доход $10 млн",
+        source="Источник: налоговые ступени IRS. Расчёт по тем же допущениям, что и в §2.",
+        headers=[
+            "Налоговый год",
+            "Федеральный налог с $10 млн\nналогооблагаемого дохода",
+            "Эффективная ставка",
+        ],
+        rows=[
+            ["2024", "$3 658 187,75", "36,5819%"],
+            ["2025", "$3 657 020,25", "36,5702%"],
+            ["2026", "$3 655 957,25", "36,5596%"],
+        ],
+        col_widths=[0.20, 0.52, 0.24],
+        highlight_rows={1},
+        height=3.9,
+        row_scale=2.35,
+        header_fontsize=9.5,
+        cell_fontsize=9.5,
+    )
+
+
+def chart_residual_by_club_table() -> Path:
+    """Residual breakdown table for §4."""
+    return _table_figure(
+        filename="02_residual_by_club_table.jpeg",
+        title="Остаток после федеральной компоненты",
+        subtitle="Ставка из инфографики минус федеральная ставка 36,5702% · сезон 2025",
+        source="Источник значений: инфографика Cardinal Point.",
+        headers=[
+            "Клуб / группа",
+            "Ставка\nв картинке",
+            "Минус федеральная\nставка 2025",
+            "Остаток",
+        ],
+        rows=[
+            ["Tampa Bay", "36,57%", "36,5702%", "~0,00 п.п."],
+            ["Pittsburgh", "40,64%", "36,5702%", "4,07 п.п."],
+            ["Chicago", "41,52%", "36,5702%", "4,95 п.п."],
+            ["Washington", "42,32%", "36,5702%", "5,75 п.п."],
+            ["Minnesota", "46,30%", "36,5702%", "9,73 п.п."],
+            ["Rangers", "50,09%", "36,5702%", "13,52 п.п."],
+            ["California ×3", "50,63%", "36,5702%", "14,06 п.п."],
+        ],
+        col_widths=[0.26, 0.20, 0.28, 0.18],
+        highlight_rows={0},
+        row_scale=2.05,
+        header_fontsize=8.2,
+        cell_fontsize=8.8,
+    )
+
+
+def chart_carolina_contracts_table() -> Path:
+    """Carolina core extensions vs NC tax rate for §10."""
+    return _table_figure(
+        filename="03_carolina_contracts_table.jpeg",
+        title="Продления ядра «Каролины» и ставка штата",
+        subtitle="Значимые длинные контракты · ставка штата в год подписания",
+        source="Источник: NC DOR; даты продлений — Spotrac / публичные отчёты.",
+        headers=[
+            "Игрок",
+            "Продление",
+            "Срок",
+            "Ставка штата\nв год подписания",
+        ],
+        rows=[
+            ["Андрей Свечников", "2021", "8 лет", "5,25%"],
+            ["Себастьян Ахо", "2023", "8 лет", "4,75%"],
+            ["Джордан Стаал", "2023", "4 года", "4,75%"],
+            ["Сет Джарвис", "2024", "8 лет", "4,50%"],
+            ["Джейкоб Славин", "2024", "8 лет", "4,50%"],
+            ["Джордан Мартинук", "2024", "3 года", "4,50%"],
+            ["Николай Элерс", "2025", "6 лет", "4,25%"],
+            ["Кей-Андре Миллер", "2025", "8 лет", "4,25%"],
+        ],
+        col_widths=[0.34, 0.16, 0.18, 0.24],
+        row_scale=1.95,
+        header_fontsize=8.0,
+        cell_fontsize=8.5,
+    )
+
+
+def chart_residual_analysis() -> Path:
+    """Residuals after subtracting the federal 36.5702% component."""
+    rows = [
+        ("Тампа-Бэй", 0.00, ECON_BLUE),
+        ("Питтсбург", 4.07, ECON_DARK),
+        ("Чикаго", 4.95, ECON_DARK),
+        ("Вашингтон", 5.75, ECON_DARK),
+        ("Миннесота", 9.73, ECON_DARK),
+        ("Рейнджерс", 13.52, ECON_DARK),
+        ("Калифорния ×3", 14.06, ECON_RED),
+    ]
+    positions = np.arange(len(rows), dtype=float)
+
+    fig = _base_figure(
+        height=5.2,
+        title="Остаток после федеральной ставки 36,5702%",
+        subtitle="Ставка из инфографики минус федеральный компонент, п.п. · сезон 2025",
+        takeaway="У «Тампы» остаток ≈ 0; у остальных — положительный слой, похожий на локальные налоги.",
+        source="Источник значений: инфографика Cardinal Point. Остаток = ставка клуба − 36,5702%.",
+    )
+    ax = fig.add_axes([0.28, 0.17, 0.66, 0.60])
+
+    values = [value for _, value, _ in rows]
+    colors = [color for _, _, color in rows]
+    bars = ax.barh(positions, values, height=0.62, color=colors, zorder=3)
+
+    ax.set_yticks(positions)
+    ax.set_yticklabels([label for label, _, _ in rows], fontsize=10, color=ECON_DARK)
+    ax.set_xlim(0, 16.5)
+    ax.set_xticks(np.arange(0, 17, 4))
+    ax.set_xlabel("Остаток, п.п.", fontsize=10, color=ECON_GRAY, labelpad=9)
+    ax.grid(axis="x", color=ECON_GRID, linewidth=0.7, zorder=0)
+    ax.set_axisbelow(True)
+    for spine in ("top", "right", "left"):
+        ax.spines[spine].set_visible(False)
+    ax.spines["bottom"].set_color(ECON_GRID)
+    ax.tick_params(axis="both", length=0, colors=ECON_GRAY, labelsize=9)
+
+    for bar, value in zip(bars, values):
+        label = f"{ru_num(value, 2)}"
+        if value < 0.05:
+            label = "≈ 0"
+        ax.text(
+            value + 0.35,
+            bar.get_y() + bar.get_height() / 2,
+            label,
+            ha="left",
+            va="center",
+            fontsize=9,
+            fontweight="bold",
+            color=ECON_DARK,
+        )
+
+    return _save(fig, "02_residual_analysis.jpeg")
+
+
+def chart_carolina_contracts_tax() -> Path:
+    """NC individual income tax rate vs long-term Carolina extensions."""
+    years = np.array([2021, 2022, 2023, 2024, 2025, 2026], dtype=float)
+    rates = np.array([5.25, 4.99, 4.75, 4.50, 4.25, 3.99])
+    extensions = [
+        (2021, "Свечников"),
+        (2023, "Ахо, Стаал"),
+        (2024, "Джарвис, Славин,\nМартинук"),
+        (2025, "Элерс, Миллер"),
+    ]
+
+    fig = _base_figure(
+        height=5.1,
+        title="«Каролина» фиксировала ядро\nна фоне снижения ставки штата",
+        subtitle="Ставка подоходного налога Северной Каролины, % · отметки — крупные продления",
+        takeaway="Снижение ставки штата совпало с серией длинных контрактов, но это пока гипотеза, не доказательство.",
+        source=(
+            "Источник: ставки NC DOR; даты продлений — Spotrac / публичные отчёты. "
+            "Кубок «Каролины» — 15.06.2026."
+        ),
+        subtitle_y=0.870,
+        takeaway_y=0.078,
+        source_y=0.014,
+    )
+    ax = fig.add_axes([0.10, 0.19, 0.82, 0.54])
+
+    ax.plot(years, rates, color=ECON_BLUE, linewidth=2.4, marker="o", markersize=7, zorder=4)
+    ax.fill_between(years, rates, 3.85, color=LIGHT_BLUE_FILL, zorder=1)
+    ax.set_xlim(2020.6, 2026.5)
+    ax.set_ylim(3.85, 5.45)
+    ax.set_xticks(years)
+    ax.set_xticklabels([str(int(year)) for year in years])
+    ax.set_ylabel("Ставка NC, %", fontsize=10, color=ECON_GRAY, labelpad=9)
+    ax.grid(axis="y", color=ECON_GRID, linewidth=0.7, zorder=0)
+    ax.set_axisbelow(True)
+    for spine in ("top", "right"):
+        ax.spines[spine].set_visible(False)
+    ax.spines["left"].set_color(ECON_GRID)
+    ax.spines["bottom"].set_color(ECON_GRID)
+    ax.tick_params(axis="both", length=0, colors=ECON_GRAY, labelsize=9)
+
+    for year, rate in zip(years, rates):
+        ax.text(
+            year,
+            rate + 0.06,
+            f"{ru_num(rate, 2)}%",
+            ha="center",
+            va="bottom",
+            fontsize=8.5,
+            fontweight="bold",
+            color=ECON_DARK,
+        )
+
+    marker_y = 5.38
+    for year, label in extensions:
+        ax.axvline(year, color=ECON_RED, linewidth=0.9, linestyle="--", alpha=0.55, zorder=2)
+        ax.scatter([year], [marker_y], color=ECON_RED, s=36, zorder=5)
+        ax.text(
+            year,
+            marker_y + 0.05,
+            label,
+            ha="center",
+            va="bottom",
+            fontsize=7.8,
+            color=ECON_RED,
+            linespacing=1.15,
+        )
+
+    return _save(fig, "03_carolina_contracts_tax.jpeg")
+
+
 def chart_matthews_case() -> Path:
     """Illustrate why a real player's rate cannot be inferred from the team logo."""
     total = 11.08
@@ -513,7 +861,13 @@ def main() -> None:
     paths = [
         chart_viral_table(),
         chart_irs_fingerprint(),
+        chart_irs_years(),
+        chart_irs_years_table(),
+        chart_residual_by_club_table(),
+        chart_residual_analysis(),
         chart_cardinal_point_case(),
+        chart_carolina_contracts_table(),
+        chart_carolina_contracts_tax(),
         chart_matthews_case(),
     ]
     for path in paths:

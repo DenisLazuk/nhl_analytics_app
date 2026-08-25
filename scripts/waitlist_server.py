@@ -26,10 +26,9 @@ FIELDS = [
     "created_at",
     "email",
     "telegram",
+    "follow",
     "team",
     "job",
-    "pay_signal",
-    "consent",
     "source",
 ]
 
@@ -48,10 +47,9 @@ def _row_from_payload(payload: dict[str, str]) -> dict[str, str]:
         or datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "email": payload.get("email", "").strip(),
         "telegram": payload.get("telegram", "").strip(),
+        "follow": payload.get("follow", "").strip(),
         "team": payload.get("team", "").strip(),
         "job": payload.get("job", "").strip(),
-        "pay_signal": payload.get("pay_signal", "").strip(),
-        "consent": payload.get("consent", "").strip(),
         "source": payload.get("source", "landing").strip() or "landing",
     }
 
