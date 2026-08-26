@@ -9,8 +9,8 @@ from __future__ import annotations
 import textwrap
 
 import matplotlib.pyplot as plt
-from matplotlib.patches import Rectangle
 from matplotlib import font_manager
+from matplotlib.patches import Rectangle
 
 # Palette — ink on newsprint, one accent
 WSJ_INK = "#1D1D1B"

@@ -22,20 +22,17 @@ from __future__ import annotations
 
 import argparse
 import io
-import json
 import math
 import sys
 import zipfile
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from pathlib import Path
 
 import pandas as pd
 import requests
 
 from nhl_api import (
     DATA_DIR,
-    get_json,
     get_slate as api_get_slate,
     get_standings as api_get_standings,
     get_team_summary,

@@ -25,7 +25,7 @@
 | HTTP API | **Нет** | FastAPI — после спроса / Java-контракта |
 | Хостинг | VPS (NL, куплен 26.08) → лендинг DIS-6; бэк/cron — INF-1 ~10.09 | k8s / микросервисы |
 | Лендинг | Статика `web/` + nginx; форма `scripts/waitlist_server.py` (systemd). Не Tilda | Конструктор как единственный хостинг |
-| Зависимости | `requirements.txt`: requests, pandas (+ по мере нужды) | — |
+| Зависимости | `requirements.txt` (рантайм) + `requirements-dev.txt` (ruff, pytest); CI: `.github/workflows/ci.yml` | — |
 
 **Правило исполнения:** модель считает **один раз** за прогон → пишет лог/slate → publisher и (позже) бот только **читают**.
 

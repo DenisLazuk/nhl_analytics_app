@@ -9,8 +9,8 @@ Output: content/channel/visual-style/*.jpeg
 
 from __future__ import annotations
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -25,16 +25,15 @@ from wsj_style import (
     WSJ_INK,
     WSJ_MUTED,
     WSJ_NEWSPRINT,
-    WSJ_PAPER,
     WSJ_RULE,
+    _sans_prop,
+    _serif_prop,
     apply_rc,
     draw_hairline,
     draw_watermark,
     finish_figure,
     restyle_axes,
     ru_pct,
-    _sans_prop,
-    _serif_prop,
 )
 
 OUT_DIR = Path(__file__).resolve().parent.parent / "content" / "channel" / "visual-style"

@@ -116,7 +116,6 @@ def goalie_save_pct(
     summary = get_goalie_summary(player_id, season)
     if summary and summary.get("save_pct") is not None:
         sv_season = float(summary["save_pct"])
-    effective = sv_l10 if starts >= 3 and sv_l10 is not None else sv_season
     return sv_l10, sv_season, starts
 
 
@@ -170,7 +169,6 @@ def build_projections(
 ) -> int:
     """Resolve and persist projected goalies for all games on the slate."""
     manual = _read_manual_goalies(slate_date)
-    asof = slate_date.fromordinal(slate_date.toordinal() - 1)
     n = 0
     with connect(path) as conn:
         games = conn.execute(

@@ -29,7 +29,6 @@ from econ_style import (  # noqa: E402
     ECON_DARK,
     ECON_GRAY,
     ECON_GRID,
-    ECON_LIGHT_BLUE,
     ECON_RED,
     apply_rc,
     ru_num,

@@ -18,14 +18,26 @@
 
 ## Локально
 
+Python **3.12**. Из корня репозитория:
+
 ```bash
 python -m venv .venv
 .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 copy .env.example .env
 ```
 
 Токен бота — только в `.env`, не в git.
+
+Проверки перед коммитом — скрипт `scripts/ship.py` (ruff + pytest, затем `git add` / `commit` / `push`):
+
+```bash
+python scripts/ship.py "короткое сообщение коммита"
+```
+
+Если линтер или тесты упали, в git ничего не уйдёт.
+
+CI то же самое на GitHub Actions (`.github/workflows/ci.yml`): линтер, компиляция, smoke-тесты. Полный бэктест и живой NHL API в CI не гоняем.
 
 Модель: `python scripts/nhl_predict.py`. Бэктест: `python scripts/backtest.py`.
 NHL API (ETL): `python scripts/nhl_api_cli.py --date 2026-03-31`.

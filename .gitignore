@@ -12,11 +12,10 @@ data/nhl.db
 data/manual/projected_goalies.csv
 data/manual/injuries.csv
 
-# python
-__pycache__/
-*.py[cod]
-.venv/
-venv/
+.ruff_cache/
+.pytest_cache/
+*.egg-info/
+
 
 # OS / editor
 .DS_Store

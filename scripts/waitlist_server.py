@@ -14,7 +14,7 @@ from __future__ import annotations
 import csv
 import json
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs
@@ -53,7 +53,7 @@ def _as_text(value) -> str:
 def _row_from_payload(payload: dict) -> dict[str, str]:
     return {
         "created_at": _as_text(payload.get("created_at"))
-        or datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        or datetime.now(UTC).isoformat(timespec="seconds"),
         "email": _as_text(payload.get("email")),
         "telegram": _as_text(payload.get("telegram")),
         "follow": _as_text(payload.get("follow")),
