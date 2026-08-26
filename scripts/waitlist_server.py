@@ -13,10 +13,13 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 from datetime import datetime, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs
+
+MAX_BODY = 65_536
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 WEB_DIR = PROJECT_DIR / "web"
@@ -41,17 +44,30 @@ def _ensure_csv() -> None:
         csv.DictWriter(handle, fieldnames=FIELDS).writeheader()
 
 
-def _row_from_payload(payload: dict[str, str]) -> dict[str, str]:
+def _as_text(value) -> str:
+    if isinstance(value, list):
+        return "; ".join(str(item).strip() for item in value if str(item).strip())
+    return str(value or "").strip()
+
+
+def _row_from_payload(payload: dict) -> dict[str, str]:
     return {
-        "created_at": payload.get("created_at")
+        "created_at": _as_text(payload.get("created_at"))
         or datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "email": payload.get("email", "").strip(),
-        "telegram": payload.get("telegram", "").strip(),
-        "follow": payload.get("follow", "").strip(),
-        "team": payload.get("team", "").strip(),
-        "job": payload.get("job", "").strip(),
-        "source": payload.get("source", "landing").strip() or "landing",
+        "email": _as_text(payload.get("email")),
+        "telegram": _as_text(payload.get("telegram")),
+        "follow": _as_text(payload.get("follow")),
+        "team": _as_text(payload.get("team")),
+        "job": _as_text(payload.get("job")),
+        "source": _as_text(payload.get("source")) or "landing",
     }
+
+
+def _consent_ok(payload: dict) -> bool:
+    value = payload.get("consent")
+    if isinstance(value, list):
+        value = value[-1] if value else ""
+    return str(value).strip().lower() in {"1", "true", "yes", "on"}
 
 
 class WaitlistHandler(SimpleHTTPRequestHandler):
@@ -63,19 +79,36 @@ class WaitlistHandler(SimpleHTTPRequestHandler):
             self.send_error(404)
             return
 
-        length = int(self.headers.get("Content-Length", "0"))
-        raw = self.rfile.read(length)
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            self._json(400, {"ok": False, "error": "bad_length"})
+            return
+        if length > MAX_BODY:
+            self._json(413, {"ok": False, "error": "too_large"})
+            return
+        raw = self.rfile.read(length) if length else b"{}"
         content_type = self.headers.get("Content-Type", "")
 
         if "application/json" in content_type:
             payload = json.loads(raw.decode("utf-8") or "{}")
         else:
             parsed = parse_qs(raw.decode("utf-8"), keep_blank_values=True)
-            payload = {key: values[-1] if values else "" for key, values in parsed.items()}
+            payload = {
+                key: values if len(values) > 1 else (values[-1] if values else "")
+                for key, values in parsed.items()
+            }
+
+        if not _consent_ok(payload):
+            self._json(400, {"ok": False, "error": "consent_required"})
+            return
 
         row = _row_from_payload(payload)
         if not row["email"]:
             self._json(400, {"ok": False, "error": "email_required"})
+            return
+        if not row["follow"] or not row["job"]:
+            self._json(400, {"ok": False, "error": "survey_required"})
             return
 
         _ensure_csv()
@@ -103,9 +136,11 @@ class WaitlistHandler(SimpleHTTPRequestHandler):
 
 
 def main() -> None:
+    host = os.environ.get("WAITLIST_HOST", "127.0.0.1")
+    port = int(os.environ.get("WAITLIST_PORT", "8080"))
     _ensure_csv()
-    server = ThreadingHTTPServer(("127.0.0.1", 8080), WaitlistHandler)
-    print("Landing: http://127.0.0.1:8080/", flush=True)
+    server = ThreadingHTTPServer((host, port), WaitlistHandler)
+    print(f"Landing: http://{host}:{port}/", flush=True)
     print(f"Waitlist CSV: {SIGNUPS_PATH}", flush=True)
     server.serve_forever()
 

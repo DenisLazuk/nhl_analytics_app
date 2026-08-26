@@ -135,7 +135,7 @@
         </article>
         <article class="card">
           <h3>Вечер: на что смотреть</h3>
-          <p>Короткий анонс матчей топ-6: вратарь, усталость, форма при 5 на 5.</p>
+          <p>Короткий анонс матчей топ-6: вратарь, усталость, форма при&nbsp;5&nbsp;на&nbsp;5.</p>
         </article>
         <article class="card">
           <h3>Честный трекинг</h3>
@@ -146,7 +146,7 @@
 
     <section class="wrap block" id="waitlist">
       <h2>Ранний доступ к боту</h2>
-      <p class="lead">Бот пока в разработке. Заполните форму — так мы поймём, кому он нужен и что в нём должно быть в первую очередь.</p>
+      <p class="lead">Короткий опрос: команда, как следите за НХЛ и что нужно от бота. Бот ещё в разработке — так мы поймём, кому он нужен в первую очередь.</p>
       <form id="waitlist-form" action="/api/waitlist" method="post">
         <div class="form-grid">
           <div>
@@ -162,21 +162,31 @@
         <select id="team" name="team" required>
           <option value="">Выберите команду</option>
         </select>
-        <p><strong>Как сейчас следите за НХЛ?</strong></p>
-        <div class="choices">
-          <label><input type="radio" name="follow" value="telegram" required> Telegram-каналы и чаты</label>
-          <label><input type="radio" name="follow" value="highlights"> Новости и хайлайты</label>
-          <label><input type="radio" name="follow" value="stats"> Статистика: xG, Corsi и т.п.</label>
-          <label><input type="radio" name="follow" value="full_games"> Смотрю матчи целиком</label>
-          <label><input type="radio" name="follow" value="rarely"> Слежу выборочно или почти не слежу</label>
-        </div>
-        <p><strong>Что хотите от бота в первую очередь</strong></p>
-        <div class="choices">
-          <label><input type="radio" name="job" value="morning" required> Утренний разбор «заслуженно ли»</label>
-          <label><input type="radio" name="job" value="my_team"> Только моя команда, без чужих матчей</label>
-          <label><input type="radio" name="job" value="probs"> Вероятности и тотал на ближайший матч</label>
-          <label><input type="radio" name="job" value="tracking"> Следить за точностью модели</label>
-        </div>
+        <fieldset class="survey">
+          <legend>Как сейчас следите за НХЛ?</legend>
+          <p class="hint">Можно несколько вариантов</p>
+          <div class="choices">
+            <label><input type="checkbox" name="follow" value="telegram"> Telegram-каналы и чаты</label>
+            <label><input type="checkbox" name="follow" value="highlights"> Новости и хайлайты</label>
+            <label><input type="checkbox" name="follow" value="stats"> Статистика: xG, Corsi и т.п.</label>
+            <label><input type="checkbox" name="follow" value="full_games"> Смотрю матчи целиком</label>
+            <label><input type="checkbox" name="follow" value="rarely"> Слежу выборочно или почти не слежу</label>
+          </div>
+        </fieldset>
+        <fieldset class="survey">
+          <legend>Что хотите от бота в первую очередь</legend>
+          <p class="hint">Можно несколько вариантов</p>
+          <div class="choices">
+            <label><input type="checkbox" name="job" value="morning"> Утренний разбор — справедливость счёта</label>
+            <label><input type="checkbox" name="job" value="my_team"> Только моя команда, без чужих матчей</label>
+            <label><input type="checkbox" name="job" value="probs"> Вероятности и тотал на ближайший матч</label>
+            <label><input type="checkbox" name="job" value="tracking"> Следить за точностью модели</label>
+          </div>
+        </fieldset>
+        <label class="consent">
+          <input type="checkbox" name="consent" value="1" required>
+          <span>Согласен на обработку email и Telegram (если укажу) по 152-ФЗ: заявка в лист ожидания бота и связь по ней. Третьим лицам для рекламы не передаём. Вопросы: <a href="https://t.me/DenisLll">@DenisLll</a>.</span>
+        </label>
         <p>
           <button class="btn" type="submit">Записаться в лист ожидания</button>
         </p>

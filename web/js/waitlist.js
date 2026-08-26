@@ -16,14 +16,38 @@
 
   const endpoint = (window.NHL_SITE && window.NHL_SITE.waitlistEndpoint) || "/api/waitlist";
 
+  function checkedValues(name) {
+    return [...form.querySelectorAll('input[name="' + name + '"]:checked')].map(function (input) {
+      return input.value;
+    });
+  }
+
   form.addEventListener("submit", async function (event) {
     event.preventDefault();
     status.hidden = false;
-    status.textContent = "Отправляем заявку…";
     status.className = "note";
+
+    const follow = checkedValues("follow");
+    const job = checkedValues("job");
+    const consent = form.querySelector('input[name="consent"]');
+    if (!follow.length || !job.length) {
+      status.textContent = "Отметьте хотя бы один вариант в каждом блоке опроса.";
+      status.className = "note warn";
+      return;
+    }
+    if (!consent || !consent.checked) {
+      status.textContent = "Нужно согласие на обработку персональных данных.";
+      status.className = "note warn";
+      return;
+    }
+
+    status.textContent = "Отправляем заявку…";
 
     const data = new FormData(form);
     const payload = Object.fromEntries(data.entries());
+    payload.follow = follow.join("; ");
+    payload.job = job.join("; ");
+    payload.consent = "1";
     payload.source = "landing";
     payload.created_at = new Date().toISOString();
 
