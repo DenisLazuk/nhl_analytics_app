@@ -1,11 +1,13 @@
-"""Build the final NHL tax article DOCX from Markdown.
+"""Build NHL tax article DOCX from Markdown.
 
-Supports the Markdown subset used by the article: headings, paragraphs, bold
-text, links, blockquotes, bullet lists, horizontal rules, and local images.
+Usage:
+    python scripts/build_nhl_tax_docx.py
+    python scripts/build_nhl_tax_docx.py --source "Налоги НХЛ Sports.ru корзина звезды.md"
 """
 
 from __future__ import annotations
 
+import argparse
 import re
 import zipfile
 from pathlib import Path
@@ -18,8 +20,8 @@ from docx.shared import Inches, Mm, Pt, RGBColor
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 ARTICLE_DIR = PROJECT_DIR / "content" / "articles" / "nhl-taxes"
-SOURCE_PATH = ARTICLE_DIR / "Налоги НХЛ final.md"
-OUTPUT_PATH = ARTICLE_DIR / "exports" / "Налоги НХЛ final.docx"
+DEFAULT_SOURCE = ARTICLE_DIR / "Налоги НХЛ final.md"
+DEFAULT_OUTPUT = ARTICLE_DIR / "exports" / "Налоги НХЛ final.docx"
 
 FONT_NAME = "Arial"
 TEXT_COLOR = RGBColor(51, 51, 51)
@@ -45,7 +47,7 @@ def _set_style_font(style, size: float, *, bold: bool = False, color=TEXT_COLOR)
     fonts.set(qn("w:eastAsia"), FONT_NAME)
 
 
-def _configure_document(doc) -> None:
+def _configure_document(doc, *, title: str, subject: str = "") -> None:
     section = doc.sections[0]
     section.page_width = Mm(210)
     section.page_height = Mm(297)
@@ -79,9 +81,11 @@ def _configure_document(doc) -> None:
 
     _set_style_font(styles["List Bullet"], 9.5)
     styles["List Bullet"].paragraph_format.space_after = Pt(3)
+    _set_style_font(styles["List Number"], 11)
+    styles["List Number"].paragraph_format.space_after = Pt(4)
 
-    doc.core_properties.title = "У «Торонто» — 53%, у «Тампы» — 37%?"
-    doc.core_properties.subject = "Что не учитывает вирусная таблица налогов НХЛ"
+    doc.core_properties.title = title
+    doc.core_properties.subject = subject
     doc.core_properties.author = "Денис"
 
 
@@ -116,17 +120,19 @@ def _add_hyperlink(paragraph, label: str, url: str) -> None:
     paragraph._p.append(hyperlink)
 
 
-def _add_inline_markdown(paragraph, text: str) -> None:
+def _add_inline_markdown(paragraph, text: str, *, italic: bool = False) -> None:
     cursor = 0
     for match in INLINE_RE.finditer(text):
         if match.start() > cursor:
             run = paragraph.add_run(text[cursor : match.start()])
+            run.italic = italic
             _set_run_font(run)
 
         token = match.group(0)
         if token.startswith("**") and token.endswith("**"):
             run = paragraph.add_run(token[2:-2])
             run.bold = True
+            run.italic = italic
             _set_run_font(run)
         else:
             link = LINK_RE.fullmatch(token)
@@ -136,6 +142,7 @@ def _add_inline_markdown(paragraph, text: str) -> None:
 
     if cursor < len(text):
         run = paragraph.add_run(text[cursor:])
+        run.italic = italic
         _set_run_font(run)
 
 
@@ -164,10 +171,17 @@ def _add_image(doc, path: Path, alt_text: str) -> None:
     shape._inline.docPr.set("title", alt_text)
 
 
-def build_docx() -> tuple[int, int]:
-    markdown = SOURCE_PATH.read_text(encoding="utf-8")
+def build_docx(source_path: Path, output_path: Path) -> tuple[int, int]:
+    markdown = source_path.read_text(encoding="utf-8")
+    title = "НХЛ в цифрах"
+    for raw in markdown.splitlines():
+        if raw.startswith("# "):
+            title = raw[2:].strip()
+            break
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     doc = Document()
-    _configure_document(doc)
+    _configure_document(doc, title=title)
     _add_rule(doc, color="E3120B", size=32)
 
     expected_images = 0
@@ -182,7 +196,7 @@ def build_docx() -> tuple[int, int]:
         image = IMAGE_RE.fullmatch(line)
 
         if image:
-            image_path = (SOURCE_PATH.parent / image.group("path")).resolve()
+            image_path = (source_path.parent / image.group("path")).resolve()
             if not image_path.exists():
                 raise FileNotFoundError(f"Image not found: {image_path}")
             _add_image(doc, image_path, image.group("alt"))
@@ -204,27 +218,37 @@ def build_docx() -> tuple[int, int]:
         elif line.startswith("- "):
             paragraph = doc.add_paragraph(style="List Bullet")
             _add_inline_markdown(paragraph, line[2:])
+        elif re.match(r"^\d+\.\s", line):
+            paragraph = doc.add_paragraph(style="List Number")
+            _add_inline_markdown(paragraph, re.sub(r"^\d+\.\s+", "", line))
         else:
+            italic = line.startswith("*") and line.endswith("*") and not line.startswith("**")
+            body = line[1:-1] if italic else line
             paragraph = doc.add_paragraph()
-            _add_inline_markdown(paragraph, line)
+            _add_inline_markdown(paragraph, body, italic=italic)
 
-    doc.save(OUTPUT_PATH)
-    _validate_docx(expected_images, expected_links)
+    doc.save(output_path)
+    _validate_docx(output_path, expected_images, expected_links, source_path=source_path)
     return expected_images, expected_links
 
 
-def _validate_docx(expected_images: int, expected_links: int) -> None:
-    check = Document(OUTPUT_PATH)
+def _validate_docx(
+    output_path: Path,
+    expected_images: int,
+    expected_links: int,
+    *,
+    source_path: Path,
+) -> None:
+    check = Document(output_path)
     if len(check.inline_shapes) != expected_images:
         raise RuntimeError(
             f"Expected {expected_images} images, found {len(check.inline_shapes)}"
         )
 
-    with zipfile.ZipFile(OUTPUT_PATH) as archive:
+    with zipfile.ZipFile(output_path) as archive:
         media = [
             name for name in archive.namelist() if name.startswith("word/media/")
         ]
-        relationships = archive.read("word/_rels/document.xml.rels").decode("utf-8")
         document_xml = archive.read("word/document.xml").decode("utf-8")
 
     if len(media) != expected_images:
@@ -236,17 +260,47 @@ def _validate_docx(expected_images: int, expected_links: int) -> None:
             f"Expected {expected_links} links, found {actual_links}"
         )
 
-    for marker in ("36,5702%", "foreign tax credit", "39,9%", "НХЛ в цифрах"):
-        if marker not in document_xml:
-            raise RuntimeError(f"Final text missing from DOCX: {marker}")
-
-    if "https://t.me/+pm8VreoaS2FiZGYy" not in relationships:
-        raise RuntimeError("Tracked Telegram link is missing from DOCX")
+    if source_path.name == DEFAULT_SOURCE.name:
+        relationships = zipfile.ZipFile(output_path).read(
+            "word/_rels/document.xml.rels"
+        ).decode("utf-8")
+        for marker in ("36,5702%", "foreign tax credit", "39,9%", "НХЛ в цифрах"):
+            if marker not in document_xml:
+                raise RuntimeError(f"Final text missing from DOCX: {marker}")
+        if "https://t.me/+pm8VreoaS2FiZGYy" not in relationships:
+            raise RuntimeError("Tracked Telegram link is missing from DOCX")
+    elif "НХЛ в цифрах" not in document_xml:
+        raise RuntimeError("Article text missing from DOCX: НХЛ в цифрах")
 
 
 def main() -> None:
-    images, links = build_docx()
-    print("Built final DOCX successfully")
+    parser = argparse.ArgumentParser(description="Build NHL tax article DOCX")
+    parser.add_argument(
+        "--source",
+        default=DEFAULT_SOURCE.name,
+        help="Markdown file name inside content/articles/nhl-taxes/",
+    )
+    parser.add_argument(
+        "--output",
+        default="",
+        help="Output .docx path (default: exports/<source stem>.docx)",
+    )
+    args = parser.parse_args()
+    source_path = Path(args.source)
+    if not source_path.is_absolute():
+        source_path = ARTICLE_DIR / source_path
+    if args.output:
+        output_path = Path(args.output)
+        if not output_path.is_absolute():
+            output_path = ARTICLE_DIR / output_path
+    else:
+        output_path = ARTICLE_DIR / "exports" / f"{source_path.stem}.docx"
+
+    images, links = build_docx(source_path, output_path)
+    try:
+        print(f"Built {output_path}")
+    except UnicodeEncodeError:
+        print(f"Built DOCX in exports/ ({images} images, {links} links)")
     print(f"Embedded images: {images}")
     print(f"Clickable links: {links}")
 

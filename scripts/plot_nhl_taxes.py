@@ -304,10 +304,12 @@ def chart_florida_stack() -> Path:
 
 
 def chart_numbeo() -> Path:
+    canada_rose = "#E85D75"
+    usa_green = "#3A8F5C"
     color_map = {
-        "us": ECON_MUTED,
+        "us": usa_green,
         "us_fl": ECON_BLUE,
-        "canada": ECON_RED,
+        "canada": canada_rose,
         "ru": ECON_AMBER,
     }
     labels = [r[0] for r in NUMBEO][::-1]
@@ -315,37 +317,46 @@ def chart_numbeo() -> Path:
     colors = [color_map[r[2]] for r in NUMBEO][::-1]
     fig, ax = plt.subplots(figsize=(9.2, 6.2), facecolor="white")
     y = np.arange(len(labels))
-    ax.barh(y, values, color=colors, height=0.62, zorder=3)
+    ax.barh(y, values, color=colors, height=0.72, zorder=3)
     ax.set_yticks(y)
     ax.set_yticklabels(labels)
+    ax.set_ylim(-0.55, len(labels) - 0.45)
     for i, v in enumerate(values):
-        ax.text(v + 1.2, i, ru_num(v, 1), va="center", fontsize=8.5, color=ECON_DARK)
+        ax.text(v + 1.2, i, ru_num(v, 1), va="center", fontsize=8.5, color="black")
     ax.axvline(100, color=ECON_GRID, linestyle="--", linewidth=0.8, zorder=2)
     ax.set_xlim(0, 118)
-    ax.set_xlabel("Индекс стоимости жизни, Нью-Йорк = 100", fontsize=10, color=ECON_GRAY)
+    ax.set_xlabel("Индекс стоимости жизни, Нью-Йорк - самый дорогой город", fontsize=10, color="black")
     restyle_axes(ax, value_axis="x")
+    ax.tick_params(colors="black")
     ax.legend(
         handles=[
-            Patch(facecolor=ECON_RED, label="Канада"),
+            Patch(facecolor=canada_rose, label="Канада"),
             Patch(facecolor=ECON_BLUE, label="Флорида"),
-            Patch(facecolor=ECON_MUTED, label="Другие США"),
+            Patch(facecolor=usa_green, label="Другие США"),
             Patch(facecolor=ECON_AMBER, label="Москва"),
         ],
         loc="lower right",
         frameon=False,
         fontsize=8,
-        labelcolor=ECON_GRAY,
+        labelcolor="black",
     )
     finish_figure(
         fig,
-        title="По корзине среднего класса Торонто не дороже Тампы",
-        subtitle="Numbeo Cost of Living Index, середина 2026. Кофе и однашка, не особняк и не школа звезды НХЛ",
-        insight="Это не ответ на вопрос, где звезде дешевле купить дом. Для того сравнения нужна другая корзина.",
-        source="Источник: Numbeo Cost of Living Index, mid-2026. Нью-Йорк = 100.",
-        top=0.84,
-        bottom=0.12,
+        title="По индексу среднего класса Торонто дешевле Тампы",
+        subtitle="Numbeo Cost of Living Index, середина 2026. Кофе и однушка, не особняк и не школа для детей звезды НХЛ",
+        insight=None,
+        source="",
+        subtitle_color="black",
+        title_color="black",
+        top=0.89,
+        bottom=0.08,
     )
-    return save(fig, "04_numbeo_col.jpeg")
+    pos = ax.get_position()
+    ax.set_position([pos.x0, pos.y0, pos.width, 0.86 - pos.y0])
+    path = save(fig, "04_numbeo_col.jpeg")
+    article_path = ROOT.parent / "content" / "articles" / "nhl-taxes" / "figures" / "04_numbeo_col.jpeg"
+    article_path.write_bytes(path.read_bytes())
+    return article_path
 
 
 def chart_mustang() -> Path:

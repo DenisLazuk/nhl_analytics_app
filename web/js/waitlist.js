@@ -2,7 +2,16 @@
   const form = document.getElementById("waitlist-form");
   const status = document.getElementById("waitlist-status");
   const teamSelect = document.getElementById("team");
+  const consent = form && form.querySelector('input[name="consent"]');
+  const submit = document.getElementById("waitlist-submit");
   if (!form) return;
+
+  function syncSubmit() {
+    if (!submit || !consent) return;
+    submit.disabled = !consent.checked;
+  }
+  syncSubmit();
+  if (consent) consent.addEventListener("change", syncSubmit);
 
   if (teamSelect && window.NHL_TEAMS) {
     const teams = [...window.NHL_TEAMS].sort((a, b) => a.name.localeCompare(b.name, "en"));
@@ -29,7 +38,6 @@
 
     const follow = checkedValues("follow");
     const job = checkedValues("job");
-    const consent = form.querySelector('input[name="consent"]');
     if (!follow.length || !job.length) {
       status.textContent = "Отметьте хотя бы один вариант в каждом блоке опроса.";
       status.className = "note warn";

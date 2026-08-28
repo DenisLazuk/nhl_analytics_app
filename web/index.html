@@ -5,10 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>НХЛ в вашем Telegram — аналитика матчей за 1 минуту</title>
   <meta name="description" content="НХЛ в вашем Telegram: русскоязычная аналитика матчей за 1 минуту, прогнозы в открытой таблице до матча, утренний разбор по топ-6 команд.">
+  <meta name="keywords" content="НХЛ, аналитика НХЛ, Telegram канал НХЛ, прогнозы НХЛ, разбор матчей, НХЛ в цифрах, xG, Washington Capitals, Minnesota Wild, Tampa Bay Lightning, Toronto Maple Leafs, Chicago Blackhawks, Pittsburgh Penguins">
+  <meta name="author" content="НХЛ в цифрах">
   <meta name="robots" content="index, follow">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#071525">
+  <meta name="theme-color" content="#071525" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#eef4f8" media="(prefers-color-scheme: light)">
   <link rel="canonical" href="https://hockeynumbers.app/">
   <link rel="icon" href="img/logo.png">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="apple-touch-icon" href="img/logo.png">
+  <link rel="stylesheet" href="css/style.css?v=20260828">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:site_name" content="НХЛ в цифрах">
+  <meta property="og:url" content="https://hockeynumbers.app/">
+  <meta property="og:title" content="НХЛ в вашем Telegram — аналитика матчей за 1 минуту">
+  <meta property="og:description" content="Русскоязычная аналитика матчей за 1 минуту: прогнозы в открытой таблице до матча, утренний разбор по топ-6 команд.">
+  <meta property="og:image" content="https://hockeynumbers.app/img/logo.png">
+  <meta property="og:image:alt" content="Эмблема канала НХЛ в цифрах">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="НХЛ в вашем Telegram — аналитика матчей за 1 минуту">
+  <meta name="twitter:description" content="Русскоязычная аналитика матчей за 1 минуту, прогнозы до матча, разбор по топ-6 команд.">
+  <meta name="twitter:image" content="https://hockeynumbers.app/img/logo.png">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -113,12 +132,24 @@
         <div class="fact"><b>59,4%</b><span>средняя точность</span></div>
         <div class="fact fact-teams">
           <div class="team-logos" aria-label="6 команд в фокусе">
-            <img src="img/teams/WSH.svg" width="48" height="48" alt="Washington Capitals">
-            <img src="img/teams/MIN.svg" width="48" height="48" alt="Minnesota Wild">
-            <img src="img/teams/TBL.svg" class="team-logo team-logo--blue" width="48" height="48" alt="Tampa Bay Lightning">
-            <img src="img/teams/TOR.svg" class="team-logo team-logo--blue" width="48" height="48" alt="Toronto Maple Leafs">
-            <img src="img/teams/CHI.svg" width="48" height="48" alt="Chicago Blackhawks">
-            <img src="img/teams/PIT.svg" width="48" height="48" alt="Pittsburgh Penguins">
+            <span class="team-logo-wrap" data-name="Washington Capitals">
+              <img src="img/teams/WSH.svg" width="48" height="48" alt="Washington Capitals">
+            </span>
+            <span class="team-logo-wrap" data-name="Minnesota Wild">
+              <img src="img/teams/MIN.svg" width="48" height="48" alt="Minnesota Wild">
+            </span>
+            <span class="team-logo-wrap" data-name="Tampa Bay Lightning">
+              <img src="img/teams/TBL.svg" class="team-logo team-logo--blue" width="48" height="48" alt="Tampa Bay Lightning">
+            </span>
+            <span class="team-logo-wrap" data-name="Toronto Maple Leafs">
+              <img src="img/teams/TOR.svg" class="team-logo team-logo--blue" width="48" height="48" alt="Toronto Maple Leafs">
+            </span>
+            <span class="team-logo-wrap" data-name="Chicago Blackhawks">
+              <img src="img/teams/CHI.svg" width="48" height="48" alt="Chicago Blackhawks">
+            </span>
+            <span class="team-logo-wrap" data-name="Pittsburgh Penguins">
+              <img src="img/teams/PIT.svg" width="48" height="48" alt="Pittsburgh Penguins">
+            </span>
           </div>
           <span>6 команд в фокусе</span>
         </div>
@@ -184,11 +215,11 @@
           </div>
         </fieldset>
         <label class="consent">
-          <input type="checkbox" name="consent" value="1" required>
+          <input id="consent" type="checkbox" name="consent" value="1" required>
           <span>Согласен на обработку email и Telegram (если укажу) по 152-ФЗ: заявка в лист ожидания бота и связь по ней. Третьим лицам для рекламы не передаём. Вопросы: <a href="https://t.me/DenisLll">@DenisLll</a>.</span>
         </label>
         <p>
-          <button class="btn" type="submit">Записаться в лист ожидания</button>
+          <button class="btn" id="waitlist-submit" type="submit" disabled>Записаться в лист ожидания</button>
         </p>
         <p id="waitlist-status" class="note" hidden></p>
       </form>
@@ -224,8 +255,8 @@
     <p>Не налоговая, юридическая и не финансовая консультация. Не аффилированы с NHL. Источник xG: MoneyPuck.com. Контакт: <a href="https://t.me/DenisLll">@DenisLll</a>.</p>
     <p>Обновлено <time class="updated" datetime="2026-08-25">25 августа 2026</time>.</p>
   </footer>
-  <script src="js/config.js"></script>
-  <script src="js/teams.js"></script>
-  <script src="js/waitlist.js"></script>
+  <script src="js/config.js?v=20260828"></script>
+  <script src="js/teams.js?v=20260828"></script>
+  <script src="js/waitlist.js?v=20260828"></script>
 </body>
 </html>

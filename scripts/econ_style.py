@@ -75,6 +75,8 @@ def finish_figure(
     subtitle: str,
     source: str,
     insight: str | None = None,
+    subtitle_color: str | None = None,
+    title_color: str | None = None,
     top: float = 0.86,
     bottom: float = 0.10,
 ) -> None:
@@ -97,7 +99,7 @@ def finish_figure(
         y=0.95,
         fontsize=15,
         fontweight="bold",
-        color=ECON_DARK,
+        color=title_color or ECON_DARK,
         ha="left",
         va="top",
     )
@@ -106,11 +108,10 @@ def finish_figure(
         0.905,
         textwrap.fill(subtitle, width=108),
         fontsize=11,
-        color=ECON_GRAY,
+        color=subtitle_color or ECON_GRAY,
         ha="left",
         va="top",
     )
-    wrapped_source = textwrap.fill(source, width=118)
     if insight:
         fig.text(
             0.02,
@@ -121,7 +122,8 @@ def finish_figure(
             ha="left",
             va="bottom",
         )
-        fig.text(0.02, 0.012, wrapped_source, fontsize=8, color=ECON_BLUE, ha="left", va="bottom")
-    else:
-        fig.text(0.02, 0.02, wrapped_source, fontsize=8, color=ECON_BLUE, ha="left")
+    if source:
+        wrapped_source = textwrap.fill(source, width=118)
+        source_y = 0.012 if insight else 0.02
+        fig.text(0.02, source_y, wrapped_source, fontsize=8, color=ECON_BLUE, ha="left", va="bottom")
     fig.tight_layout(rect=[0, bottom, 1, top])

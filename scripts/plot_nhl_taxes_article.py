@@ -31,6 +31,7 @@ from econ_style import (  # noqa: E402
     ECON_GRID,
     ECON_RED,
     apply_rc,
+    restyle_axes,
     ru_num,
 )
 
@@ -59,6 +60,7 @@ def _base_figure(
     takeaway_y: float = 0.066,
     source_y: float = 0.024,
     title_wrap: int = 50,
+    title_ha: str = "left",
 ) -> plt.Figure:
     fig = plt.figure(figsize=(8, height), facecolor="white")
     fig.add_artist(
@@ -78,27 +80,29 @@ def _base_figure(
     title_line_step = 0.051
     title_bottom = 0.935 - title_line_count * title_line_step
     effective_subtitle_y = min(subtitle_y, title_bottom - 0.030)
+    title_x = 0.5 if title_ha == "center" else 0.055
     fig.text(
-        0.055,
+        title_x,
         0.935,
         wrapped_title,
-        ha="left",
+        ha=title_ha,
         va="top",
         fontsize=19,
         fontweight="bold",
         color=ECON_DARK,
         linespacing=1.12,
     )
-    fig.text(
-        0.055,
-        effective_subtitle_y,
-        _wrap(subtitle, 88),
-        ha="left",
-        va="top",
-        fontsize=11,
-        color=ECON_GRAY,
-        linespacing=1.25,
-    )
+    if subtitle:
+        fig.text(
+            0.055,
+            effective_subtitle_y,
+            _wrap(subtitle, 88),
+            ha="left",
+            va="top",
+            fontsize=11,
+            color=ECON_GRAY,
+            linespacing=1.25,
+        )
     if takeaway:
         fig.text(
             0.055,
@@ -111,16 +115,17 @@ def _base_figure(
             color=ECON_BLUE,
             linespacing=1.25,
         )
-    fig.text(
-        0.055,
-        source_y,
-        _wrap(source, 125),
-        ha="left",
-        va="bottom",
-        fontsize=7.5,
-        color=ECON_GRAY,
-        linespacing=1.2,
-    )
+    if source:
+        fig.text(
+            0.055,
+            source_y,
+            _wrap(source, 125),
+            ha="left",
+            va="bottom",
+            fontsize=7.5,
+            color=ECON_GRAY,
+            linespacing=1.2,
+        )
     return fig
 
 
@@ -855,6 +860,273 @@ def chart_matthews_case() -> Path:
     return _save(fig, "04_matthews_case_2026_27.jpeg")
 
 
+# Корзина Тавареса: Торонто vs Тампа (доллары контракта, курс 1,388).
+# Дом и машина — покупка; шеф, дети, восстановление, налог на дом — за год.
+# Середины диапазонов из текста статьи.
+USD_CAD_BASKET = 1.388
+TAVARES_ITEMS = [
+    ("Дом", 3_200_000 / USD_CAD_BASKET / 1000, 1_650_000 / 1000),
+    ("Шеф", (72 + 115) / 2, (88 + 113) / 2),
+    ("Дети, трое", 3 * 36_600 / USD_CAD_BASKET / 1000, 3 * 24_180 / 1000),
+    ("Восстановление", (16 + 24) / 2, (14 + 27) / 2),
+    ("Mustang GT 5.0", 52_930 * 1.13 / USD_CAD_BASKET / 1000, 46_600 * 1.06 / 1000),
+    ("Налог на дом", 3_200_000 * 0.00767311 / USD_CAD_BASKET / 1000, 1_650_000 * 19.8428 / 1_000_000),
+]
+TAVARES_ITEMS = [(name, int(t + 0.5), int(p + 0.5)) for name, t, p in TAVARES_ITEMS]
+
+
+def _usd_k_label(thousands: float) -> str:
+    if thousands >= 1000:
+        return f"{ru_num(thousands / 1000, 2)} млн"
+    return f"{ru_num(thousands, 0)} тыс."
+
+
+def chart_tavares_basket_bars() -> Path:
+    """Butterfly: Toronto left, Tampa right, totals at the bottom."""
+    labels = [row[0] for row in TAVARES_ITEMS] + ["Итого"]
+    tor = np.array([row[1] for row in TAVARES_ITEMS] + [sum(row[1] for row in TAVARES_ITEMS)])
+    tamp = np.array([row[2] for row in TAVARES_ITEMS] + [sum(row[2] for row in TAVARES_ITEMS)])
+    n = len(labels)
+    y = np.arange(n - 1, -1, -1, dtype=float)
+
+    fig = _base_figure(
+        height=8.4,
+        title="Корзина семьи: Торонто дороже из-за дома",
+        subtitle="Доллары контракта, тыс. / млн · дом и машина — покупка, остальное — за год",
+        takeaway="Без дома корзины близки. С домом Торонто заметно дороже. Ни то ни другое не съедает $700 тыс. налога.",
+        source=(
+            "Курс 1,388 (26.08.2026). Дом: 3,2 млн C$ vs $1,65 млн (HouseIndex / Redfin). "
+            "Шеф: середина диапазонов вакансий. Дети: 3× Montcrest vs 3× Berkeley. "
+            "Восстановление: 3 тренировки + физио/нед. Машина: GT 5.0 с HST 13% / FL ~6%. "
+            "Налог на дом: Toronto 0,767311% × 3,2 млн C$; Tampa 19,8428 mill × $1,65 млн. Няня не включена."
+        ),
+        subtitle_y=0.872,
+        takeaway_y=0.070,
+        source_y=0.012,
+        title_wrap=46,
+    )
+    ax = fig.add_axes([0.08, 0.16, 0.84, 0.64])
+    restyle_axes(ax, value_axis="x")
+    ax.grid(axis="x", visible=False)
+    ax.axvline(0, color=ECON_DARK, linewidth=0.9, zorder=2)
+
+    for idx, yi in enumerate(y):
+        is_total = idx == n - 1
+        height = 0.62 if is_total else 0.52
+        ax.barh(yi, -tor[idx], height=height, color=ECON_RED, zorder=3)
+        ax.barh(yi, tamp[idx], height=height, color=ECON_BLUE, zorder=3)
+
+    xmax = max(float(tor.max()), float(tamp.max())) * 1.38
+    ax.set_xlim(-xmax, xmax)
+    ax.set_yticks(y)
+    ax.set_yticklabels(labels, fontsize=10, color=ECON_DARK)
+    ax.tick_params(axis="x", labelbottom=False, length=0)
+    ax.spines["bottom"].set_visible(False)
+
+    fig.text(0.29, 0.805, "Торонто", ha="center", va="bottom", fontsize=12, fontweight="bold", color=ECON_RED)
+    fig.text(0.71, 0.805, "Тампа", ha="center", va="bottom", fontsize=12, fontweight="bold", color=ECON_BLUE)
+
+    pad = xmax * 0.02
+    for idx, yi in enumerate(y):
+        t_val = tor[idx]
+        p_val = tamp[idx]
+        weight = "bold" if idx == n - 1 else "normal"
+        ax.text(
+            -t_val - pad,
+            yi,
+            _usd_k_label(t_val),
+            ha="right",
+            va="center",
+            fontsize=8.5,
+            fontweight=weight,
+            color=ECON_DARK,
+        )
+        ax.text(
+            p_val + pad,
+            yi,
+            _usd_k_label(p_val),
+            ha="left",
+            va="center",
+            fontsize=8.5,
+            fontweight=weight,
+            color=ECON_DARK,
+        )
+
+    ax.axhline(0.5, color=ECON_GRID, linewidth=1.0, zorder=1)
+    return _save(fig, "06_tavares_basket_bars.jpeg")
+
+
+def chart_tavares_basket_no_house() -> Path:
+    """Same basket without the house purchase."""
+    items = [row for row in TAVARES_ITEMS if row[0] != "Дом"]
+    tor_total = sum(row[1] for row in items)
+    tamp_total = sum(row[2] for row in items)
+    rows = []
+    for name, t_val, p_val in items:
+        delta = p_val - t_val
+        sign = "+" if delta > 0 else "−"
+        rows.append(
+            [
+                name,
+                _usd_k_label(t_val),
+                _usd_k_label(p_val),
+                f"{sign}{ru_num(abs(delta), 0)} тыс.",
+            ]
+        )
+    delta_total = tamp_total - tor_total
+    sign = "+" if delta_total > 0 else "−"
+    rows.append(
+        [
+            "Итого без дома",
+            _usd_k_label(tor_total),
+            _usd_k_label(tamp_total),
+            f"{sign}{ru_num(abs(delta_total), 0)} тыс.",
+        ]
+    )
+    return _table_figure(
+        filename="06_tavares_basket_no_house.jpeg",
+        title="Без дома корзины почти одинаковые",
+        subtitle="Доллары контракта · шеф, дети, восстановление, машина, налог на дом",
+        source=(
+            "Те же допущения, что на графике с домом. Δ = Тампа − Торонто. "
+            "Плюс значит в Тампе дороже. $700 тыс. налоговой дельты здесь нет."
+        ),
+        headers=["Статья", "Торонто", "Тампа", "Δ"],
+        rows=rows,
+        col_widths=[0.34, 0.22, 0.22, 0.22],
+        highlight_rows={len(rows) - 1},
+        height=5.1,
+        row_scale=2.35,
+        header_fontsize=9.0,
+        cell_fontsize=9.5,
+    )
+
+
+def _annual_k_label(thousands: float) -> str:
+    digits = 0 if abs(thousands - round(thousands)) < 0.05 else 1
+    return f"{ru_num(thousands, digits)} тыс."
+
+
+def chart_tavares_annual_final() -> Path:
+    """Annual basket from tavares_toronto_vs_tampa_final.md: butterfly, totals at bottom."""
+    toronto_pink = "#E85D75"
+    items = [
+        ("Школы", 56.9, 52.4),
+        ("Няня", 31.3, 43.1),
+        ("Машина", 43.0, 49.0),
+        ("Шеф", 115.0, 113.0),
+        ("Налог", 20.0, 33.0),
+        ("Страховка", 6.5, 14.0),
+    ]
+    labels = [row[0] for row in items] + ["Итого"]
+    tor = np.array([row[1] for row in items] + [272.7])
+    tamp = np.array([row[2] for row in items] + [304.5])
+    n = len(labels)
+    y = np.arange(n - 1, -1, -1, dtype=float)
+
+    fig = _base_figure(
+        height=7.4,
+        title="В Тампе жизнь немного дороже",
+        subtitle="",
+        takeaway=None,
+        source="",
+        title_wrap=46,
+        title_ha="center",
+    )
+    ax = fig.add_axes([0.18, 0.08, 0.74, 0.74])
+    restyle_axes(ax, value_axis="x")
+    ax.grid(axis="x", visible=False)
+    ax.axvline(0, color="black", linewidth=0.9, zorder=2)
+
+    for idx, yi in enumerate(y):
+        height = 0.58 if idx == n - 1 else 0.48
+        ax.barh(yi, -tor[idx], height=height, color=toronto_pink, zorder=3)
+        ax.barh(yi, tamp[idx], height=height, color=ECON_BLUE, zorder=3)
+
+    xmax = max(float(tor.max()), float(tamp.max())) * 1.55
+    left_lim = xmax * 0.82
+    right_lim = xmax * 1.18
+    ax.set_xlim(-left_lim, right_lim)
+    ax.set_yticks(y)
+    ax.set_yticklabels(labels, fontsize=11, color="black")
+    ax.tick_params(axis="x", labelbottom=False, length=0)
+    ax.tick_params(axis="y", length=0, pad=12)
+    ax.spines["bottom"].set_visible(False)
+
+    pos = ax.get_position()
+    zero_frac = left_lim / (left_lim + right_lim)
+    fig.text(
+        pos.x0 + pos.width * zero_frac * 0.5,
+        0.84,
+        "Торонто",
+        ha="center",
+        va="bottom",
+        fontsize=13,
+        fontweight="bold",
+        color=toronto_pink,
+    )
+    fig.text(
+        pos.x0 + pos.width * (zero_frac + (1 - zero_frac) * 0.5),
+        0.84,
+        "Тампа",
+        ha="center",
+        va="bottom",
+        fontsize=13,
+        fontweight="bold",
+        color=ECON_BLUE,
+    )
+
+    pad = xmax * 0.02
+    for idx, yi in enumerate(y):
+        weight = "bold" if idx == n - 1 else "normal"
+        ax.text(
+            -tor[idx] - pad,
+            yi,
+            _annual_k_label(tor[idx]),
+            ha="right",
+            va="center",
+            fontsize=9,
+            fontweight=weight,
+            color=toronto_pink,
+            clip_on=False,
+        )
+        ax.text(
+            tamp[idx] + pad,
+            yi,
+            _annual_k_label(tamp[idx]),
+            ha="left",
+            va="center",
+            fontsize=9,
+            fontweight=weight,
+            color=ECON_BLUE,
+            clip_on=False,
+        )
+
+    ax.axhline(0.5, color=ECON_GRID, linewidth=1.0, zorder=1)
+    return _save(fig, "07_tavares_annual.jpeg")
+
+
+def chart_tavares_purchase_final() -> Path:
+    """Purchase rows from the final article: car and house, not annual spend."""
+    rows = [
+        ["Mustang GT 5.0", "43 тыс.", "49 тыс.", "+6 тыс."],
+        ["Дом, ориентир", "3,60 млн", "1,70 млн", "−1,90 млн"],
+    ]
+    return _table_figure(
+        filename="07_tavares_purchase.jpeg",
+        title="Покупка - не расход за год",
+        subtitle="USD · машину и дом не складываем с годовой корзиной",
+        source="Те же дома и Mustang, что в тексте. Δ = Тампа − Торонто. Плюс значит в Тампе дороже.",
+        headers=["Статья", "Торонто", "Тампа", "Δ"],
+        rows=rows,
+        col_widths=[0.34, 0.22, 0.22, 0.22],
+        height=4.2,
+        row_scale=2.6,
+        header_fontsize=9.5,
+        cell_fontsize=10.5,
+    )
+
+
 def main() -> None:
     apply_rc()
     paths = [
@@ -868,6 +1140,10 @@ def main() -> None:
         chart_carolina_contracts_table(),
         chart_carolina_contracts_tax(),
         chart_matthews_case(),
+        chart_tavares_basket_bars(),
+        chart_tavares_basket_no_house(),
+        chart_tavares_annual_final(),
+        chart_tavares_purchase_final(),
     ]
     for path in paths:
         print(path)
