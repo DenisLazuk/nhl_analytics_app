@@ -1,0 +1,12 @@
+[Unit]
+Description=Hockey Numbers daily ETL (INF-1)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/hockeynumbers
+EnvironmentFile=-/opt/hockeynumbers/.env
+ExecStart=/opt/hockeynumbers/.venv/bin/python /opt/hockeynumbers/scripts/pipeline_daily.py

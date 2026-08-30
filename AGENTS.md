@@ -33,7 +33,7 @@
 | `content/acquisition/` | площадки, TGStat |
 | `data/` | кэши и ручные CSV; многое в `.gitignore` |
 | `tests/` | pytest |
-| `deploy/` | nginx / VPS |
+| `deploy/` | nginx / VPS · ETL timer INF-1 |
 
 ## Стек (не расширять без задачи)
 
@@ -57,6 +57,7 @@ python scripts/nhl_predict.py
 python scripts/backtest.py
 python scripts/nhl_api_cli.py --date 2026-03-31
 python scripts/nhl_etl_cli.py init
+python scripts/pipeline_daily.py   # INF-1: ETL heartbeat (без модели и канала)
 python scripts/waitlist_server.py   # http://127.0.0.1:8080/
 python scripts/ship.py "сообщение"  # ruff + pytest, затем commit/push
 ```
@@ -66,7 +67,7 @@ CI (`.github/workflows/ci.yml`): ruff, компиляция, smoke. Полный
 ## Git и секреты
 
 - Коммитить и пушить **только если попросили**.
-- Не коммитить `.env`, токены, `.pem`/`.key`, `data/waitlist/signups.csv`, `data/nhl.db`, ручные `data/manual/*.csv` (кроме `.example.csv`).
+- Не коммитить `.env`, токены, `.pem`/`.key`, `data/waitlist/signups.csv`, `data/nhl.db`, `data/backups/`, ручные `data/manual/*.csv` (кроме `.example.csv`).
 - Токен бота — только `.env` (шаблон: `.env.example`).
 - `--force` по main, `--no-verify`, amend чужого/уже запушенного коммита — нельзя, если явно не попросили.
 - Репозиторий приватный. Не публиковать внутренние планы на hockeynumbers.app.

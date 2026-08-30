@@ -1,0 +1,10 @@
+[Unit]
+Description=Run NHL ETL daily at 07:00 Moscow
+
+[Timer]
+OnCalendar=*-*-* 07:00:00 Europe/Moscow
+Persistent=true
+Unit=hockeynumbers-pipeline.service
+
+[Install]
+WantedBy=timers.target

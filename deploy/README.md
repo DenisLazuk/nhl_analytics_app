@@ -1,0 +1,85 @@
+# Деплой на VPS (NL)
+
+Сайт и waitlist уже на `104.238.27.218` в `/opt/hockeynumbers`. Репозиторий приватный — обновлять через **scp**, не `git clone`.
+
+INF-1 (ETL): раз в день NHL API → `data/nhl.db`, при ошибке — личка в Telegram. Модель и пост в канал — не здесь (BOT-4).
+
+## Что лежит на сервере
+
+| Путь | Зачем |
+|---|---|
+| `/opt/hockeynumbers/web/` | статика nginx |
+| `/opt/hockeynumbers/scripts/` | waitlist + ETL |
+| `/opt/hockeynumbers/deploy/` | systemd + nginx |
+| `/opt/hockeynumbers/.venv/` | Python 3.12, `requests` + `pandas` |
+| `/opt/hockeynumbers/.env` | токен бота и chat id алерта (не в git) |
+| `/opt/hockeynumbers/data/` | `nhl.db`, waitlist CSV, `backups/` (7 tar) |
+
+Подкачка: один файл `/swap.img`. **Не** создавать снова `/swapfile`.
+
+## Обновить код (Git Bash)
+
+```bash
+scp -r "/c/Users/denis/Software/NHL Analytics App/web" root@104.238.27.218:/opt/hockeynumbers/
+scp -r "/c/Users/denis/Software/NHL Analytics App/scripts" root@104.238.27.218:/opt/hockeynumbers/
+scp -r "/c/Users/denis/Software/NHL Analytics App/deploy" root@104.238.27.218:/opt/hockeynumbers/
+scp "/c/Users/denis/Software/NHL Analytics App/.env.example" root@104.238.27.218:/opt/hockeynumbers/
+```
+
+Не копировать `data/` с ПК — затрёте waitlist и локальную БД сервера.
+
+После первой выкладки ETL:
+
+```bash
+ssh root@104.238.27.218 'bash /opt/hockeynumbers/deploy/setup-vps.sh'
+```
+
+`deploy/*.sh` в git с LF. Если после `scp` с Windows снова `set: pipefail: invalid option name` — на сервере: `sed -i 's/\r$//' /opt/hockeynumbers/deploy/*.sh` и повторный запуск.
+
+Скрипт не перезапишет существующий `.env`. Допишите токен и chat id:
+
+```bash
+ssh root@104.238.27.218 'nano /opt/hockeynumbers/.env'
+```
+
+Chat id: напишите боту `@hockey_v_cifrah_bot` `/start`, затем (подставьте токен):
+
+```bash
+ssh root@104.238.27.218 'curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/getUpdates"'
+```
+
+Или с ПК, если токен уже в `.env` локально — не светить его в чате. В JSON: `message.chat.id`.
+
+Права на `.env`: `root:www-data`, режим `640`.
+
+## Первый прогон и алерт
+
+```bash
+ssh root@104.238.27.218 '/opt/hockeynumbers/.venv/bin/python /opt/hockeynumbers/scripts/pipeline_daily.py'
+```
+
+Межсезонье: пустой slate — нормально, код выхода 0, появится `data/nhl.db`.
+
+Проверка алерта (сломанная дата, потом ничего чинить не нужно — это одноразовый env):
+
+```bash
+ssh root@104.238.27.218 'cd /opt/hockeynumbers && PIPELINE_DATE=not-a-date sudo -u www-data -E /opt/hockeynumbers/.venv/bin/python scripts/pipeline_daily.py; echo exit:$?'
+```
+
+`not-a-date` даст ошибку парсинга и должен прислать «Пайплайн упал». Если секретов нет — в stderr будет `skip`.
+
+Таймер 07:00 Europe/Moscow:
+
+```bash
+ssh root@104.238.27.218 'systemctl status hockeynumbers-pipeline.timer --no-pager; systemctl list-timers hockeynumbers-pipeline.timer --no-pager'
+```
+
+Лог последнего прогона: `journalctl -u hockeynumbers-pipeline.service -n 50 --no-pager`.
+
+## INF-1 закрыт, когда
+
+1. Ручной `pipeline_daily.py` на VPS выходит 0.
+2. Алерт в личку приходит (хотя бы один тестовый).
+3. `hockeynumbers-pipeline.timer` enabled и next elapse завтра утром.
+
+После этого — отметить INF-1 в `docs/planning/ГРАФИК.md`, `доска.html` и галочки в `PLAN.md`.

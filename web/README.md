@@ -6,7 +6,7 @@
 
 **Домен:** [hockeynumbers.app](https://hockeynumbers.app) (куплен 25.08.2026). Канонические URL, sitemap и JSON-LD уже на него.
 
-**Хостинг:** VPS (NL) + Cloudflare DNS/прокси. Конфиги: `deploy/`.
+**Хостинг:** VPS (NL) + Cloudflare DNS/прокси. Конфиги и ETL: [`deploy/README.md`](../deploy/README.md).
 
 ## Локально
 
