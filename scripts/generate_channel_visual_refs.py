@@ -14,6 +14,7 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.patches import Rectangle as FigRect
 
 _SCRIPTS = Path(__file__).resolve().parent
 if str(_SCRIPTS) not in sys.path:
@@ -21,10 +22,12 @@ if str(_SCRIPTS) not in sys.path:
 
 from wsj_style import (
     WSJ_ACCENT,
+    WSJ_ACCENT_SOFT,
     WSJ_BODY,
     WSJ_INK,
     WSJ_MUTED,
     WSJ_NEWSPRINT,
+    WSJ_PAPER,
     WSJ_RULE,
     _sans_prop,
     _serif_prop,
@@ -33,6 +36,7 @@ from wsj_style import (
     draw_watermark,
     finish_figure,
     restyle_axes,
+    ru_num,
     ru_pct,
 )
 
@@ -71,6 +75,42 @@ def _save(fig, name: str, *, crop: bool = False) -> Path:
     if crop:
         _crop_to_content(path)
     return path
+
+
+def _save_px(fig, name: str, *, size_px: tuple[int, int] = (1280, 1280)) -> Path:
+    """Fixed pixel size for Telegram square / album (no tight crop)."""
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    path = OUT_DIR / name
+    w, h = size_px
+    fig.set_size_inches(w / DPI, h / DPI)
+    fig.savefig(
+        path,
+        dpi=DPI,
+        facecolor=WSJ_NEWSPRINT,
+        edgecolor=WSJ_NEWSPRINT,
+        bbox_inches=None,
+        pad_inches=0,
+        format="jpeg",
+        pil_kwargs={"quality": 90, "optimize": True},
+    )
+    plt.close(fig)
+    return path
+
+
+def _fig_rect(fig, x, y, w, h, *, facecolor, edgecolor=None, lw=0.6) -> None:
+    fig.patches.append(
+        FigRect(
+            (x, y),
+            w,
+            h,
+            transform=fig.transFigure,
+            facecolor=facecolor,
+            edgecolor=edgecolor or "none",
+            linewidth=lw,
+            zorder=1,
+            clip_on=False,
+        )
+    )
 
 
 def ref_cover_card() -> Path:
@@ -294,8 +334,289 @@ def ref_ch6_model_cover() -> Path:
     return _save(fig, "04_ch6_model_cover.jpeg", crop=True)
 
 
+def ref_ch13_xg_cover() -> Path:
+    """Cover: scoreboard 5:2 vs almost-even xG. Schematic, not a real game."""
+    apply_rc()
+    fig = plt.figure(figsize=(1280 / DPI, 1280 / DPI))
+    fig.patch.set_facecolor(WSJ_NEWSPRINT)
+    draw_hairline(fig, y=0.965, color=WSJ_RULE, height=0.002, x0=0.07, width=0.86)
+
+    fig.text(
+        0.07,
+        0.93,
+        "СЧЁТ 5:2",
+        fontproperties=_serif_prop(48, "bold"),
+        color=WSJ_INK,
+        ha="left",
+        va="top",
+    )
+    fig.text(
+        0.07,
+        0.805,
+        "А ПО МОМЕНТАМ?",
+        fontproperties=_serif_prop(24, "bold"),
+        color=WSJ_ACCENT,
+        ha="left",
+        va="top",
+    )
+    fig.text(
+        0.07,
+        0.735,
+        "Что такое xG простыми словами",
+        fontproperties=_sans_prop(12),
+        color=WSJ_MUTED,
+        ha="left",
+        va="top",
+    )
+    draw_hairline(fig, y=0.695, color=WSJ_RULE, height=0.002, x0=0.07, width=0.86)
+
+    # Left: scoreboard
+    _fig_rect(fig, 0.07, 0.18, 0.40, 0.48, facecolor=WSJ_PAPER, edgecolor=WSJ_RULE, lw=0.8)
+    fig.text(
+        0.27,
+        0.62,
+        "ТАБЛО",
+        fontproperties=_sans_prop(9, "bold"),
+        color=WSJ_MUTED,
+        ha="center",
+        va="top",
+        zorder=2,
+    )
+    fig.text(
+        0.16,
+        0.52,
+        "Команда A",
+        fontproperties=_sans_prop(9),
+        color=WSJ_MUTED,
+        ha="center",
+        va="top",
+        zorder=2,
+    )
+    fig.text(
+        0.38,
+        0.52,
+        "Команда B",
+        fontproperties=_sans_prop(9),
+        color=WSJ_MUTED,
+        ha="center",
+        va="top",
+        zorder=2,
+    )
+    fig.text(
+        0.16,
+        0.38,
+        "5",
+        fontproperties=_serif_prop(64, "bold"),
+        color=WSJ_INK,
+        ha="center",
+        va="center",
+        zorder=2,
+    )
+    fig.text(
+        0.27,
+        0.38,
+        ":",
+        fontproperties=_serif_prop(36, "bold"),
+        color=WSJ_RULE,
+        ha="center",
+        va="center",
+        zorder=2,
+    )
+    fig.text(
+        0.38,
+        0.38,
+        "2",
+        fontproperties=_serif_prop(64, "bold"),
+        color=WSJ_INK,
+        ha="center",
+        va="center",
+        zorder=2,
+    )
+    fig.text(
+        0.27,
+        0.215,
+        "разгром",
+        fontproperties=_sans_prop(11),
+        color=WSJ_MUTED,
+        ha="center",
+        va="bottom",
+        zorder=2,
+    )
+
+    # Right: xG bars (same two teams, almost even)
+    ax = fig.add_axes([0.56, 0.24, 0.36, 0.38])
+    labels = ["Команда A", "Команда B"]
+    values = [2.4, 2.2]
+    colors = [WSJ_ACCENT, WSJ_INK]
+    y_pos = np.arange(len(labels))
+    ax.barh(y_pos, values, color=colors, height=0.46, zorder=3)
+    ax.set_yticks(y_pos)
+    ax.set_yticklabels(labels, fontproperties=_sans_prop(9))
+    ax.invert_yaxis()
+    ax.set_xlim(0, 3.15)
+    ax.set_xticks([0, 1, 2, 3])
+    ax.set_xlabel("xG", fontproperties=_sans_prop(9), color=WSJ_BODY, labelpad=6)
+    restyle_axes(ax, value_axis="x")
+    for y, val in zip(y_pos, values):
+        ax.text(
+            val + 0.08,
+            y,
+            ru_num(val, 1),
+            va="center",
+            fontproperties=_sans_prop(11, "bold"),
+            color=WSJ_INK,
+        )
+    ax.set_title(
+        "По качеству игры",
+        fontproperties=_sans_prop(9, "bold"),
+        color=WSJ_MUTED,
+        loc="left",
+        pad=10,
+    )
+
+    fig.text(
+        0.07,
+        0.105,
+        "На табло разгром. По моментам разницы почти нет.",
+        fontproperties=_sans_prop(12),
+        color=WSJ_BODY,
+        ha="left",
+        va="bottom",
+    )
+    fig.text(
+        0.07,
+        0.045,
+        "Метод xG — MoneyPuck.com",
+        fontproperties=_sans_prop(7.5),
+        color=WSJ_MUTED,
+        ha="left",
+        va="bottom",
+    )
+    draw_watermark(fig)
+    return _save_px(fig, "05_ch13_xg_cover.jpeg")
+
+
+def ref_ch13_xg_scheme() -> Path:
+    """Three reasons the scoreboard is incomplete."""
+    apply_rc()
+    fig = plt.figure(figsize=(1280 / DPI, 1280 / DPI))
+    fig.patch.set_facecolor(WSJ_NEWSPRINT)
+    draw_hairline(fig, y=0.965, color=WSJ_RULE, height=0.002, x0=0.07, width=0.86)
+
+    fig.text(
+        0.07,
+        0.93,
+        "Почему табло не\nговорит всю правду",
+        fontproperties=_serif_prop(26, "bold"),
+        color=WSJ_INK,
+        ha="left",
+        va="top",
+        linespacing=1.12,
+    )
+    draw_hairline(fig, y=0.775, color=WSJ_RULE, height=0.002, x0=0.07, width=0.86)
+
+    blocks = [
+        (
+            "01",
+            "Голы в пустые\nворота",
+            "Итог 5:2 → до снятия\nвратаря было 3:2.",
+        ),
+        (
+            "02",
+            "Вратарь\n«тащил всё»",
+            "По моментам близко,\nпо счёту — нет.",
+        ),
+        (
+            "03",
+            "Большинство",
+            "Два гола в большинстве\n≠ доминирование при 5-на-5.",
+        ),
+    ]
+    for i, (num, title, body) in enumerate(blocks):
+        x = 0.07 + i * 0.305
+        if i > 0:
+            _fig_rect(
+                fig,
+                x - 0.025,
+                0.34,
+                0.0015,
+                0.40,
+                facecolor=WSJ_RULE,
+                edgecolor=None,
+                lw=0,
+            )
+        fig.text(
+            x,
+            0.74,
+            num,
+            fontproperties=_sans_prop(10, "bold"),
+            color=WSJ_ACCENT,
+            ha="left",
+            va="top",
+        )
+        fig.text(
+            x,
+            0.675,
+            title,
+            fontproperties=_serif_prop(15, "bold"),
+            color=WSJ_INK,
+            ha="left",
+            va="top",
+            linespacing=1.22,
+        )
+        fig.text(
+            x,
+            0.50,
+            body,
+            fontproperties=_sans_prop(12.5),
+            color=WSJ_BODY,
+            ha="left",
+            va="top",
+            linespacing=1.45,
+        )
+
+    draw_hairline(fig, y=0.30, color=WSJ_RULE, height=0.0015, x0=0.07, width=0.86)
+    _fig_rect(fig, 0.07, 0.13, 0.86, 0.14, facecolor=WSJ_ACCENT_SOFT, edgecolor=None, lw=0)
+    fig.text(
+        0.09,
+        0.20,
+        "xG помогает понять: счёт по игре или нет",
+        fontproperties=_sans_prop(14, "bold"),
+        color=WSJ_INK,
+        ha="left",
+        va="center",
+        zorder=2,
+    )
+    fig.text(
+        0.07,
+        0.045,
+        "Метод xG — MoneyPuck.com",
+        fontproperties=_sans_prop(7.5),
+        color=WSJ_MUTED,
+        ha="left",
+        va="bottom",
+    )
+    draw_watermark(fig)
+    return _save_px(fig, "06_ch13_xg_scheme.jpeg")
+
+
 def main() -> None:
-    paths = [ref_cover_card(), ref_hero_number(), ref_chart_snippet(), ref_ch6_model_cover()]
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--only", choices=["all", "ch13"], default="all")
+    args = parser.parse_args()
+    if args.only == "ch13":
+        paths = [ref_ch13_xg_cover(), ref_ch13_xg_scheme()]
+    else:
+        paths = [
+            ref_cover_card(),
+            ref_hero_number(),
+            ref_chart_snippet(),
+            ref_ch6_model_cover(),
+            ref_ch13_xg_cover(),
+            ref_ch13_xg_scheme(),
+        ]
     print("Saved reference images:")
     for p in paths:
         print(f"  {p}")
