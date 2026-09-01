@@ -26,9 +26,7 @@ if [[ ! -f "$APP_DIR/scripts/waitlist_server.py" ]]; then
   git clone "$REPO_URL" "$APP_DIR"
 fi
 
-mkdir -p "$APP_DIR/data/waitlist" "$APP_DIR/data/backups"
-chown -R www-data:www-data "$APP_DIR/data"
-chmod 750 "$APP_DIR/data/waitlist"
+bash "$APP_DIR/deploy/fix-data-perms.sh"
 
 if [[ ! -x "$APP_DIR/.venv/bin/python" ]]; then
   python3 -m venv "$APP_DIR/.venv"

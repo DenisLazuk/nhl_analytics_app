@@ -19,6 +19,22 @@ from nhl_store import db_exists, init_schema, sync_date, table_counts
 
 BACKUP_KEEP = 7
 BACKUP_DIRNAME = "backups"
+VPS_APP_DIR = Path("/opt/hockeynumbers")
+
+
+def refuse_root_on_vps(project_dir: Path | None = None) -> None:
+    """Timer runs as www-data; root-owned data/ makes SQLite and api_cache read-only."""
+    candidate = project_dir or PROJECT_DIR
+    if candidate.as_posix().rstrip("/") != VPS_APP_DIR.as_posix().rstrip("/"):
+        return
+    geteuid = getattr(os, "geteuid", None)
+    if geteuid is None or geteuid() != 0:
+        return
+    raise PermissionError(
+        "ETL от root сломает права: www-data не сможет писать в data/. "
+        "Запуск: sudo -u www-data /opt/hockeynumbers/.venv/bin/python "
+        "/opt/hockeynumbers/scripts/pipeline_daily.py"
+    )
 
 
 def load_dotenv(path: Path) -> None:
@@ -124,6 +140,7 @@ def main() -> int:
     load_dotenv(PROJECT_DIR / ".env")
     raw = os.environ.get("PIPELINE_DATE", "").strip()
     try:
+        refuse_root_on_vps()
         today = date.fromisoformat(raw) if raw else date.today()
         run_pipeline(today)
         return 0

@@ -73,6 +73,32 @@ def test_format_alert_payload():
     assert "NHL API timeout" in text
 
 
+def test_refuse_root_on_vps_when_euid_zero(monkeypatch):
+    monkeypatch.setattr(p.os, "geteuid", lambda: 0, raising=False)
+    try:
+        p.refuse_root_on_vps(Path("/opt/hockeynumbers"))
+    except PermissionError as exc:
+        assert "www-data" in str(exc)
+    else:
+        raise AssertionError("expected PermissionError")
+
+
+def test_refuse_root_skips_non_vps_path(monkeypatch):
+    monkeypatch.setattr(p.os, "geteuid", lambda: 0, raising=False)
+    p.refuse_root_on_vps(Path("/tmp/elsewhere"))
+
+
+def test_main_refuses_root_on_vps(monkeypatch):
+    monkeypatch.setattr(p, "load_dotenv", lambda _path: None)
+    monkeypatch.setattr(p, "PROJECT_DIR", Path("/opt/hockeynumbers"))
+    monkeypatch.setattr(p.os, "geteuid", lambda: 0, raising=False)
+    monkeypatch.setattr(p, "run_pipeline", lambda *_a, **_k: None)
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "")
+    monkeypatch.setenv("TELEGRAM_ALERT_CHAT_ID", "")
+    monkeypatch.delenv("PIPELINE_DATE", raising=False)
+    assert p.main() == 1
+
+
 def test_send_alert_skips_without_secrets(capsys):
     assert p.send_alert("x", token="", chat_id="1", post=lambda *_a, **_k: None) is False
     err = capsys.readouterr().err

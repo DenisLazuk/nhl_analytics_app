@@ -28,6 +28,15 @@ scp "/c/Users/denis/Software/NHL Analytics App/.env.example" root@104.238.27.218
 
 Не копировать `data/` с ПК — затрёте waitlist и локальную БД сервера.
 
+Права: таймер и waitlist пишут как `www-data`. Если `nhl.db` или `data/api_cache/` создали от **root**, утром будет `attempt to write a readonly database` или `Permission denied` на `.json`. Починить и дальше не запускать ETL от root:
+
+```bash
+scp "/c/Users/denis/Software/NHL Analytics App/deploy/fix-data-perms.sh" root@104.238.27.218:/opt/hockeynumbers/deploy/
+scp "/c/Users/denis/Software/NHL Analytics App/deploy/hockeynumbers-pipeline.service" root@104.238.27.218:/opt/hockeynumbers/deploy/
+scp "/c/Users/denis/Software/NHL Analytics App/scripts/pipeline_daily.py" root@104.238.27.218:/opt/hockeynumbers/scripts/
+ssh root@104.238.27.218 'sed -i "s/\r$//" /opt/hockeynumbers/deploy/*.sh; bash /opt/hockeynumbers/deploy/fix-data-perms.sh; install -m 644 /opt/hockeynumbers/deploy/hockeynumbers-pipeline.service /etc/systemd/system/hockeynumbers-pipeline.service; systemctl daemon-reload; cd /opt/hockeynumbers && sudo -u www-data /opt/hockeynumbers/.venv/bin/python scripts/pipeline_daily.py'
+```
+
 После первой выкладки ETL:
 
 ```bash
@@ -54,8 +63,10 @@ ssh root@104.238.27.218 'curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKE
 
 ## Первый прогон и алерт
 
+Только от `www-data` (не от root — иначе файлы в `data/` станут read-only для таймера):
+
 ```bash
-ssh root@104.238.27.218 '/opt/hockeynumbers/.venv/bin/python /opt/hockeynumbers/scripts/pipeline_daily.py'
+ssh root@104.238.27.218 'cd /opt/hockeynumbers && sudo -u www-data /opt/hockeynumbers/.venv/bin/python scripts/pipeline_daily.py'
 ```
 
 Межсезонье: пустой slate — нормально, код выхода 0, появится `data/nhl.db`.
