@@ -19,9 +19,10 @@ from docx.oxml.ns import qn
 from docx.shared import Inches, Mm, Pt, RGBColor
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
-ARTICLE_DIR = PROJECT_DIR / "content" / "articles" / "nhl-taxes"
+ARTICLE_DIR = PROJECT_DIR / "content" / "articles"
 DEFAULT_SOURCE = ARTICLE_DIR / "Налоги НХЛ final.md"
 DEFAULT_OUTPUT = ARTICLE_DIR / "exports" / "Налоги НХЛ final.docx"
+SKIP_PREFIXES = ("**Статус:**", "**Опубликовано:**", "**Графика:**", "**Цифры:**")
 
 FONT_NAME = "Arial"
 TEXT_COLOR = RGBColor(51, 51, 51)
@@ -191,6 +192,8 @@ def build_docx(source_path: Path, output_path: Path) -> tuple[int, int]:
         line = raw_line.strip()
         if not line:
             continue
+        if line.startswith(SKIP_PREFIXES):
+            continue
 
         expected_links += len(LINK_RE.findall(line))
         image = IMAGE_RE.fullmatch(line)
@@ -278,7 +281,7 @@ def main() -> None:
     parser.add_argument(
         "--source",
         default=DEFAULT_SOURCE.name,
-        help="Markdown file name inside content/articles/nhl-taxes/",
+        help="Markdown file name inside content/articles/",
     )
     parser.add_argument(
         "--output",

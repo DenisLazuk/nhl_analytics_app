@@ -2,7 +2,7 @@
 
 Сайт и waitlist уже на `104.238.27.218` в `/opt/hockeynumbers`. Репозиторий приватный — обновлять через **scp**, не `git clone`.
 
-INF-1 (ETL): раз в день NHL API → `data/nhl.db`, при ошибке — личка в Telegram. Модель и пост в канал — не здесь (BOT-4).
+INF-1 (ETL): раз в день NHL API → `data/nhl.db`, при ошибке — личка в Telegram. Модель и пост в канал — не здесь (BOT-3).
 
 ## Что лежит на сервере
 
@@ -27,6 +27,29 @@ scp "/c/Users/denis/Software/NHL Analytics App/.env.example" root@104.238.27.218
 ```
 
 Не копировать `data/` с ПК — затрёте waitlist и локальную БД сервера.
+
+## Обновить только сайт (web + IndexNow)
+
+После правок в `web/` (sitemap, ключ IndexNow, статика). **Git Bash — полные пути в кавычках**, можно из `~`:
+
+```bash
+scp -r "/c/Users/denis/Software/NHL Analytics App/web" root@104.238.27.218:/opt/hockeynumbers/
+scp "/c/Users/denis/Software/NHL Analytics App/scripts/indexnow_ping.py" root@104.238.27.218:/opt/hockeynumbers/scripts/
+curl -fsS https://hockeynumbers.app/a7f3e9c2b84d6015.txt
+python "/c/Users/denis/Software/NHL Analytics App/scripts/indexnow_ping.py"
+```
+
+Или одной командой (тот же абсолютный путь к скрипту):
+
+```bash
+bash "/c/Users/denis/Software/NHL Analytics App/deploy/publish-web.sh"
+```
+
+Не `python scripts/indexnow_ping.py` и не `bash deploy/publish-web.sh` из домашней папки — Python ищет `C:\Users\denis\scripts\...`, а не репозиторий.
+
+Ожидание: ключ отдаёт `a7f3e9c2b84d6015`, sitemap содержит `lastmod` 2026-09-03, `indexnow_ping.py` — **HTTP 202**. Пинг имеет смысл **после** того как ключ доступен на проде (иначе поисковики не подтвердят владение).
+
+Подробнее про Bing — `web/README.md`, раздел «Discovered but not crawled».
 
 Права: таймер и waitlist пишут как `www-data`. Если `nhl.db` или `data/api_cache/` создали от **root**, утром будет `attempt to write a readonly database` или `Permission denied` на `.json`. Починить и дальше не запускать ETL от root:
 

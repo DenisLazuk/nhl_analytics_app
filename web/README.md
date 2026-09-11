@@ -79,4 +79,29 @@ curl -I https://hockeynumbers.app/sitemap.xml
 5. Одну и ту же фразу о продукте держать на сайте, в Telegram, на vc/Habr/Sports.ru.
 6. Свежесть: раз в 1–2 месяца обновлять дату в подвале и факты модели.
 
+### Bing: «Discovered but not crawled»
+
+Если Google уже в индексе, а Bing через неделю всё ещё «Discovered but not crawled» — это **не баг nginx/robots.txt**. Сайт отдаёт 200, `Bingbot` в `robots.txt` разрешён. Bing просто ещё не поставил домен в очередь обхода (новый сайт, мало внешних ссылок).
+
+**Проверка снаружи:** `site:hockeynumbers.app` в Bing — ноль страниц hockeynumbers.app (норма до первого краула).
+
+**Что сделать в Bing Webmaster Tools (10 мин):**
+1. **URL Inspection** → `https://hockeynumbers.app/` → **Request indexing** (и то же для `/model.html`).
+2. **Sitemaps** → удалить и снова добавить `https://hockeynumbers.app/sitemap.xml`.
+3. **URL Submission** → вручную отправить главную и `model.html` (дневной лимит у верифицированного сайта).
+
+**После деплоя `web/` на VPS** (Git Bash, из любой папки):
+
+```bash
+bash "/c/Users/denis/Software/NHL Analytics App/deploy/publish-web.sh"
+```
+
+Или по шагам — `deploy/README.md`, раздел «Обновить только сайт».
+
+**Cloudflare:** Security → Bots — не резать Bingbot и не блокировать `Python-urllib` (скрипт `indexnow_ping.py` шлёт User-Agent `hockeynumbers-indexnow/1.0`). Если ключ отдаёт 403 только из Python, а `curl` — 200, деплой уже ок: обновите `scripts/indexnow_ping.py` на VPS и перезапустите пинг.
+
+**Внешние ссылки:** статьи Sports.ru с упоминанием `hockeynumbers.app` ускоряют обнаружение (у Google уже сработало).
+
+Если через **2–3 недели** после IndexNow и Request indexing статус тот же — тикет в Bing Webmaster Support с скрином URL Inspection и фразой «site: returns zero results, GSC indexed».
+
 Форма бота — заглушка гипотез (команда, job to be done). Монетизация не включена.

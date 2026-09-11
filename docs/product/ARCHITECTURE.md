@@ -23,7 +23,7 @@
 | Публикация канала | Скрипт → **Telegram Bot API** → канал; шаблоны утро/вечер, фильтр **топ-6** | Max/VK до триггера риска |
 | Бот (команды) | Тонкий клиент **над логом дня**, не гоняет модель; язык — **DIS-8** | Бот → NHL/MP напрямую |
 | HTTP API | **Нет** | FastAPI — после спроса / Java-контракта |
-| Хостинг | VPS (NL) → лендинг DIS-6 + ETL heartbeat INF-1 ✅ **30.08**; пост в канал — BOT-4 | k8s / микросервисы |
+| Хостинг | VPS (NL) → лендинг DIS-6 + ETL heartbeat INF-1 ✅ **30.08**; автопост в канал — BOT-3 **16.09** | k8s / микросервисы |
 | Лендинг | Статика `web/` + nginx; форма `scripts/waitlist_server.py` (systemd). Не Tilda | Конструктор как единственный хостинг |
 | Зависимости | `requirements.txt` (рантайм) + `requirements-dev.txt` (ruff, pytest); CI: `.github/workflows/ci.yml` | — |
 

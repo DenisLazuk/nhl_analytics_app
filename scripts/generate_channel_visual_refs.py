@@ -40,7 +40,9 @@ from wsj_style import (
     ru_pct,
 )
 
-OUT_DIR = Path(__file__).resolve().parent.parent / "content" / "channel" / "visual-style"
+ROOT = Path(__file__).resolve().parent.parent
+OUT_DIR = ROOT / "content" / "channel" / "visual-style"
+TEAMS_DIR = ROOT / "web" / "img" / "teams"
 DPI = 150
 
 
@@ -95,6 +97,34 @@ def _save_px(fig, name: str, *, size_px: tuple[int, int] = (1280, 1280)) -> Path
     )
     plt.close(fig)
     return path
+
+
+def _load_team_logo(abbrev: str) -> np.ndarray:
+    """Rasterize site SVG crest and crop empty margins. No numbers."""
+    import pymupdf
+    from PIL import Image
+
+    svg = TEAMS_DIR / f"{abbrev}.svg"
+    doc = pymupdf.open(svg)
+    try:
+        pix = doc[0].get_pixmap(alpha=True, matrix=pymupdf.Matrix(3, 3))
+    finally:
+        doc.close()
+    im = Image.frombytes("RGBA", (pix.width, pix.height), pix.samples)
+    arr = np.asarray(im)
+    alpha = arr[:, :, 3]
+    rows = np.any(alpha > 12, axis=1)
+    cols = np.any(alpha > 12, axis=0)
+    if rows.any() and cols.any():
+        r0, r1 = np.where(rows)[0][[0, -1]]
+        c0, c1 = np.where(cols)[0][[0, -1]]
+        pad = 8
+        r0 = max(0, r0 - pad)
+        c0 = max(0, c0 - pad)
+        r1 = min(arr.shape[0] - 1, r1 + pad)
+        c1 = min(arr.shape[1] - 1, c1 + pad)
+        im = im.crop((c0, r0, c1 + 1, r1 + 1))
+    return np.asarray(im)
 
 
 def _fig_rect(fig, x, y, w, h, *, facecolor, edgecolor=None, lw=0.6) -> None:
@@ -600,14 +630,296 @@ def ref_ch13_xg_scheme() -> Path:
     return _save_px(fig, "06_ch13_xg_scheme.jpeg")
 
 
+def ref_ch14_top6_series_intro() -> Path:
+    """Cover for CH-14 intro post: six clubs, emblems only."""
+    apply_rc()
+    fig = plt.figure(figsize=(1280 / DPI, 1280 / DPI))
+    fig.patch.set_facecolor(WSJ_NEWSPRINT)
+    draw_hairline(fig, y=0.965, color=WSJ_RULE, height=0.002, x0=0.07, width=0.86)
+
+    fig.text(
+        0.07,
+        0.93,
+        "ПРОГРЕВ К СЕЗОНУ",
+        fontproperties=_sans_prop(10, "bold"),
+        color=WSJ_MUTED,
+        ha="left",
+        va="top",
+    )
+    fig.text(
+        0.07,
+        0.875,
+        "Старт сезона\nуже скоро",
+        fontproperties=_serif_prop(38, "bold"),
+        color=WSJ_INK,
+        ha="left",
+        va="top",
+        linespacing=1.05,
+    )
+    fig.text(
+        0.07,
+        0.705,
+        "Шесть клубов — наш фокус",
+        fontproperties=_serif_prop(22, "bold"),
+        color=WSJ_ACCENT,
+        ha="left",
+        va="top",
+    )
+    draw_hairline(fig, y=0.655, color=WSJ_RULE, height=0.002, x0=0.07, width=0.86)
+
+    teams = ["WSH", "MIN", "TBL", "TOR", "CHI", "PIT"]
+    n = len(teams)
+    box_w = 0.128
+    gap = 0.016
+    total_w = n * box_w + (n - 1) * gap
+    x0 = 0.07 + (0.86 - total_w) / 2
+    box_y = 0.36
+    box_h = 0.24
+
+    for i, team in enumerate(teams):
+        x = x0 + i * (box_w + gap)
+        _fig_rect(
+            fig,
+            x,
+            box_y,
+            box_w,
+            box_h,
+            facecolor=WSJ_PAPER,
+            edgecolor=WSJ_RULE,
+            lw=0.6,
+        )
+        logo = _load_team_logo(team)
+        pad = 0.012
+        ax = fig.add_axes(
+            [x + pad, box_y + pad, box_w - 2 * pad, box_h - 2 * pad],
+            zorder=3,
+        )
+        ax.imshow(logo, interpolation="lanczos")
+        ax.set_axis_off()
+        ax.set_aspect("equal")
+        ax.set_anchor("C")
+        ax.set_xticks([])
+        ax.set_yticks([])
+        ax.set_facecolor(WSJ_PAPER)
+        for spine in ax.spines.values():
+            spine.set_visible(False)
+
+    fig.text(
+        0.07,
+        0.30,
+        "6 карточек · сезон 2025-26",
+        fontproperties=_sans_prop(13, "bold"),
+        color=WSJ_INK,
+        ha="left",
+        va="top",
+    )
+    fig.text(
+        0.07,
+        0.245,
+        "Игра в равных составах · спецбригады · вратари",
+        fontproperties=_sans_prop(11.5),
+        color=WSJ_BODY,
+        ha="left",
+        va="top",
+        linespacing=1.35,
+    )
+
+    draw_hairline(fig, y=0.17, color=WSJ_RULE, height=0.0015, x0=0.07, width=0.86)
+    fig.text(
+        0.07,
+        0.09,
+        "Утренние разборы и вечерние анонсы — с конца сентября",
+        fontproperties=_sans_prop(11),
+        color=WSJ_BODY,
+        ha="left",
+        va="bottom",
+    )
+    draw_watermark(fig)
+    return _save_px(fig, "07_ch14_top6_series_intro.jpeg")
+
+
+def _ch14_club_cover(
+    *,
+    slot: str,
+    headline: str,
+    subtitle: str,
+    abbrev: str,
+    left: tuple[str, str, str],
+    bottom: tuple[str, str, str],
+    right: tuple[str, str, str],
+    right_size: float = 26,
+    filename: str,
+) -> Path:
+    """Shared CH-14 club card: title, crest, three metrics, watermark."""
+    apply_rc()
+    fig = plt.figure(figsize=(1280 / DPI, 1280 / DPI))
+    fig.patch.set_facecolor(WSJ_NEWSPRINT)
+    draw_hairline(fig, y=0.965, color=WSJ_RULE, height=0.002, x0=0.07, width=0.86)
+
+    fig.text(
+        0.07,
+        0.93,
+        "ПРОГРЕВ К СЕЗОНУ",
+        fontproperties=_sans_prop(10, "bold"),
+        color=WSJ_MUTED,
+        ha="left",
+        va="top",
+    )
+    fig.text(
+        0.93,
+        0.93,
+        slot,
+        fontproperties=_sans_prop(10, "bold"),
+        color=WSJ_MUTED,
+        ha="right",
+        va="top",
+    )
+    fig.text(
+        0.07,
+        0.855,
+        headline,
+        fontproperties=_serif_prop(28, "bold"),
+        color=WSJ_INK,
+        ha="left",
+        va="top",
+    )
+    fig.text(
+        0.07,
+        0.785,
+        subtitle,
+        fontproperties=_sans_prop(13),
+        color=WSJ_BODY,
+        ha="left",
+        va="top",
+    )
+    draw_hairline(fig, y=0.745, color=WSJ_RULE, height=0.002, x0=0.07, width=0.86)
+
+    box_w, box_h = 0.38, 0.38
+    box_x, box_y = 0.31, 0.36
+    _fig_rect(
+        fig,
+        box_x,
+        box_y,
+        box_w,
+        box_h,
+        facecolor=WSJ_PAPER,
+        edgecolor=WSJ_RULE,
+        lw=0.6,
+    )
+    logo = _load_team_logo(abbrev)
+    pad = 0.018
+    ax = fig.add_axes(
+        [box_x + pad, box_y + pad, box_w - 2 * pad, box_h - 2 * pad],
+        zorder=3,
+    )
+    ax.imshow(logo, interpolation="lanczos")
+    ax.set_axis_off()
+    ax.set_aspect("equal")
+    ax.set_anchor("C")
+    ax.set_xticks([])
+    ax.set_yticks([])
+    ax.set_facecolor(WSJ_PAPER)
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+
+    def _stack(x: float, y: float, hero: str, label: str, note: str, *, size: float) -> None:
+        fig.text(
+            x,
+            y,
+            hero,
+            fontproperties=_serif_prop(size, "bold"),
+            color=WSJ_INK,
+            ha="center",
+            va="top",
+        )
+        fig.text(
+            x,
+            y - 0.055,
+            label,
+            fontproperties=_sans_prop(11, "bold"),
+            color=WSJ_BODY,
+            ha="center",
+            va="top",
+        )
+        fig.text(
+            x,
+            y - 0.10,
+            note,
+            fontproperties=_sans_prop(11),
+            color=WSJ_MUTED,
+            ha="center",
+            va="top",
+        )
+
+    _stack(0.16, 0.60, *left, size=30)
+    _stack(0.50, 0.30, *bottom, size=30)
+    _stack(0.84, 0.60, *right, size=right_size)
+    draw_watermark(fig)
+    return _save_px(fig, filename)
+
+
+def ref_ch14_wsh_cover() -> Path:
+    """Club card 1/6: Washington — missed playoffs by 3 points, average 5v5 xG."""
+    return _ch14_club_cover(
+        slot="1/6",
+        headline="Три очка до плей-офф",
+        subtitle="Washington Capitals · сезон 2025-26",
+        abbrev="WSH",
+        left=("50,0%", "5v5 xG", "16-е из 32"),
+        bottom=("2,14", "5v5 xGA", "26-е из 32"),
+        right=("263–244", "шайбы", "+19"),
+        filename="08_ch14_wsh_cover.jpeg",
+    )
+
+
+def ref_ch14_min_cover() -> Path:
+    """Club card 2/6: Minnesota — made playoffs, plus-32, strong 5v5."""
+    return _ch14_club_cover(
+        slot="2/6",
+        headline="Плей-офф без нервов",
+        subtitle="Minnesota Wild · сезон 2025-26",
+        abbrev="MIN",
+        left=("52,0%", "5v5 xG", "9-е из 32"),
+        bottom=("1,99", "5v5 xGA", "10-е из 32"),
+        right=("272–244", "шайбы", "+32"),
+        filename="09_ch14_min_cover.jpeg",
+    )
+
+
+def ref_ch14_tbl_cover() -> Path:
+    """Club card 3/6: Tampa — plus-59, elite 5v5, first-round Game 7."""
+    return _ch14_club_cover(
+        slot="3/6",
+        headline="Плюс 59 и вылет в семи играх",
+        subtitle="Tampa Bay Lightning · сезон 2025-26",
+        abbrev="TBL",
+        left=("54,2%", "5v5 xG", "4-е из 32"),
+        bottom=("1,84", "5v5 xGA", "4-е из 32"),
+        right=("290–231", "шайбы", "+59"),
+        filename="10_ch14_tbl_cover.jpeg",
+    )
+
+
 def main() -> None:
     import argparse
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--only", choices=["all", "ch13"], default="all")
+    parser.add_argument(
+        "--only",
+        choices=["all", "ch13", "ch14-intro", "ch14-wsh", "ch14-min", "ch14-tbl"],
+        default="all",
+    )
     args = parser.parse_args()
     if args.only == "ch13":
         paths = [ref_ch13_xg_cover(), ref_ch13_xg_scheme()]
+    elif args.only == "ch14-intro":
+        paths = [ref_ch14_top6_series_intro()]
+    elif args.only == "ch14-wsh":
+        paths = [ref_ch14_wsh_cover()]
+    elif args.only == "ch14-min":
+        paths = [ref_ch14_min_cover()]
+    elif args.only == "ch14-tbl":
+        paths = [ref_ch14_tbl_cover()]
     else:
         paths = [
             ref_cover_card(),
@@ -616,6 +928,10 @@ def main() -> None:
             ref_ch6_model_cover(),
             ref_ch13_xg_cover(),
             ref_ch13_xg_scheme(),
+            ref_ch14_top6_series_intro(),
+            ref_ch14_wsh_cover(),
+            ref_ch14_min_cover(),
+            ref_ch14_tbl_cover(),
         ]
     print("Saved reference images:")
     for p in paths:
