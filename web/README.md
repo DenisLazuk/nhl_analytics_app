@@ -68,6 +68,14 @@ curl -I https://hockeynumbers.app/sitemap.xml
 
 **Яндекс.Вебмастер.** В «Индексирование → Файлы Sitemap» добавлять только `https://hockeynumbers.app/sitemap.xml`. Не добавлять `model.html`, главную и другие HTML-страницы: робот тогда читает их как карту сайта, пишет «Некорректный MimeType» и «Неизвестный тег html». Саму страницу модели просить в «Переобход страниц», не в Sitemap.
 
+**Фавиконка (Яндекс, 11.09):** робот не грузил `img/logo.png` (1024×1024, не в корне, без `type`). Канон: файлы в корне `web/favicon.png` (120×120) и `web/favicon.ico`, в `<head>` — абсолютный URL и `type`. Пересобрать из логотипа:
+
+```powershell
+python -c "from PIL import Image; from pathlib import Path; s=Image.open('web/img/logo.png').convert('RGBA'); s.resize((120,120), Image.Resampling.LANCZOS).save('web/favicon.png', format='PNG', optimize=True); s.save('web/favicon.ico', format='ICO', sizes=[(16,16),(32,32),(48,48)])"
+```
+
+После деплоя — Переобход главной. Документация Яндекса: [как установить фавиконку](https://yandex.ru/support/webmaster/ru/search-results/favicon).
+
 ## Перед выдачей в поиске и ИИ
 
 По [видео про AI search](https://youtu.be/HpWJCWMZIOI): три шлагбаума — достучаться, прочитать, процитировать.
@@ -81,14 +89,17 @@ curl -I https://hockeynumbers.app/sitemap.xml
 
 ### Bing: «Discovered but not crawled»
 
-Если Google уже в индексе, а Bing через неделю всё ещё «Discovered but not crawled» — это **не баг nginx/robots.txt**. Сайт отдаёт 200, `Bingbot` в `robots.txt` разрешён. Bing просто ещё не поставил домен в очередь обхода (новый сайт, мало внешних ссылок).
+**Факт 11.09:** URL Inspection всё ещё «Discovered but not crawled» / «URL cannot appear on Bing» (обнаружен 28.08). **Request indexing не сдвинул статус.** Это не баг nginx/`robots.txt`: сайт отдаёт 200, Google уже в индексе, `Bingbot` разрешён. Live URL в кабинете Bing может быть зелёной («can be indexed») при красном Index — страница технически ок, в очередь обхода Bing её не ставит.
 
-**Проверка снаружи:** `site:hockeynumbers.app` в Bing — ноль страниц hockeynumbers.app (норма до первого краула).
+Новый сайт, мало внешних ссылок, «Request indexing» только ставит в очередь и часто ничего не делает.
 
-**Что сделать в Bing Webmaster Tools (10 мин):**
-1. **URL Inspection** → `https://hockeynumbers.app/` → **Request indexing** (и то же для `/model.html`).
+**Что ещё можно сделать:**
+1. После деплоя `web/` — `python scripts/indexnow_ping.py` (ожидание HTTP 202).
 2. **Sitemaps** → удалить и снова добавить `https://hockeynumbers.app/sitemap.xml`.
-3. **URL Submission** → вручную отправить главную и `model.html` (дневной лимит у верифицированного сайта).
+3. Cloudflare → Security / Bots: не резать Bingbot.
+4. Если через **2–3 недели** после IndexNow статус тот же — тикет в Bing Webmaster Support: скрин URL Inspection, «site:hockeynumbers.app = 0, GSC already indexed, Request indexing no-op».
+
+**Проверка снаружи:** `site:hockeynumbers.app` в Bing — ноль страниц hockeynumbers.app (норма, пока не было краула).
 
 **После деплоя `web/` на VPS** (Git Bash, из любой папки):
 
@@ -96,12 +107,11 @@ curl -I https://hockeynumbers.app/sitemap.xml
 bash "/c/Users/denis/Software/NHL Analytics App/deploy/publish-web.sh"
 ```
 
-Или по шагам — `deploy/README.md`, раздел «Обновить только сайт».
+Или по шагам — `deploy/README.md`, раздел «Обновить только сайт». Чтобы MIME фавиконки совпал с Яндексом, выложить и nginx-конфиг (`deploy/nginx-hockeynumbers.app.conf`) и `nginx -t && systemctl reload nginx`.
 
 **Cloudflare:** Security → Bots — не резать Bingbot и не блокировать `Python-urllib` (скрипт `indexnow_ping.py` шлёт User-Agent `hockeynumbers-indexnow/1.0`). Если ключ отдаёт 403 только из Python, а `curl` — 200, деплой уже ок: обновите `scripts/indexnow_ping.py` на VPS и перезапустите пинг.
 
 **Внешние ссылки:** статьи Sports.ru с упоминанием `hockeynumbers.app` ускоряют обнаружение (у Google уже сработало).
 
-Если через **2–3 недели** после IndexNow и Request indexing статус тот же — тикет в Bing Webmaster Support с скрином URL Inspection и фразой «site: returns zero results, GSC indexed».
-
 Форма бота — заглушка гипотез (команда, job to be done). Монетизация не включена.
+

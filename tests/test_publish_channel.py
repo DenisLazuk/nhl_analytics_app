@@ -1,0 +1,287 @@
+from __future__ import annotations
+
+import json
+from datetime import date
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import channel_format as fmt
+import publish_channel as pub
+
+VAN_EDM = {
+    "home": "EDM",
+    "away": "VAN",
+    "home_score": 4,
+    "away_score": 2,
+    "state": "OFF",
+    "p_home": 0.57,
+}
+
+WSH_PHI = {
+    "home": "WSH",
+    "away": "PHI",
+    "home_score": 4,
+    "away_score": 3,
+    "state": "OFF",
+    "outcome": "OT",
+    "xg_home": 2.8,
+    "xg_away": 2.1,
+    "p_home": 0.54,
+    "why": ["WSH stronger 5v5 xG", "PHI on back-to-back"],
+}
+
+MIN_COL = {
+    "home": "COL",
+    "away": "MIN",
+    "home_score": 3,
+    "away_score": 1,
+    "state": "FINAL",
+    "xg_home": 1.5,
+    "xg_away": 3.2,
+    "p_home": 0.61,
+}
+
+TOR_WSH = {
+    "home": "TOR",
+    "away": "WSH",
+    "home_score": 2,
+    "away_score": 5,
+    "state": "OFF",
+}
+
+
+def test_filter_drops_non_top6():
+    kept = fmt.filter_top6([VAN_EDM, WSH_PHI, MIN_COL])
+    pairs = {(g["home"], g["away"]) for g in kept}
+    assert ("EDM", "VAN") not in pairs
+    assert ("WSH", "PHI") in pairs
+    assert ("COL", "MIN") in pairs
+
+
+def test_filter_orders_anchors_first():
+    tbl = {"home": "TBL", "away": "BOS"}
+    kept = fmt.filter_top6([MIN_COL, tbl, WSH_PHI])
+    assert [fmt.hero_abbrev(g) for g in kept] == ["WSH", "MIN", "TBL"]
+
+
+def test_both_top6_hero_is_anchor():
+    assert fmt.hero_abbrev(TOR_WSH) == "WSH"
+
+
+def test_morning_skips_unfinished():
+    pending = {**WSH_PHI, "home_score": None, "away_score": None, "state": "FUT"}
+    assert fmt.filter_morning([pending, VAN_EDM]) == []
+
+
+def test_morning_lead_has_score_no_percent_no_prognoz():
+    text = fmt.format_morning([WSH_PHI, VAN_EDM])
+    assert "VAN" not in text
+    assert "EDM" not in text
+    lead = fmt.morning_lead(text)
+    assert "КЭПИТАЛЗ 4:3" in lead
+    assert "%" not in lead
+    assert "прогноз" not in lead.lower()
+    assert "54%" in text
+    assert text.index("КЭПИТАЛЗ") < text.index("54%")
+    assert text.rfind("—") < text.rfind("%")
+    assert "MoneyPuck" in text
+    assert "Не финансовый совет" in text
+
+
+def test_morning_uses_xG_verdict_and_ot_suffix():
+    text = fmt.format_morning([WSH_PHI])
+    assert "ОТ" in text
+    assert "продавили" in text
+    assert "2,8–2,1" in text
+
+
+def test_morning_loss_better_xG():
+    text = fmt.format_morning([MIN_COL])
+    lead = fmt.morning_lead(text)
+    assert "поражение" in lead
+    assert "%" not in lead
+    assert "играли лучше, чем счёт на табло" in text
+    assert "табло обмануло" in text
+
+
+def test_evening_keeps_percent_and_disclaimer():
+    text = fmt.format_evening([WSH_PHI, VAN_EDM])
+    assert "VAN" not in text
+    assert "Сегодня ночью: PHI @ WSH" in text
+    assert "WSH 54%" in text
+    assert "PHI 46%" in text
+    assert "бэк-ту-бэк" in text
+    assert "форма 5v5" in text
+    assert "ставь" not in text
+    assert "не призыв ставить" in text
+
+
+def test_evening_without_model_still_posts_watch_line():
+    game = {"home": "TBL", "away": "CHI"}
+    text = fmt.format_evening([game])
+    assert "CHI @ TBL" in text
+    assert "форма 5v5 и надежность вратарей" in text
+    assert "%" not in text
+    assert "не призыв ставить" in text
+
+
+def test_empty_slate_formats_blank():
+    assert fmt.format_morning([VAN_EDM]) == ""
+    assert fmt.format_evening([VAN_EDM]) == ""
+
+
+def test_split_telegram_respects_limit():
+    block = "A" * 3000
+    text = f"{block}\n\n{block}"
+    chunks = fmt.split_telegram(text, limit=4096)
+    assert len(chunks) == 2
+    assert all(len(c) <= 4096 for c in chunks)
+
+
+def _write_json(tmp_path: Path, games: list[dict]) -> Path:
+    path = tmp_path / "slate.json"
+    path.write_text(json.dumps({"date": "2026-03-31", "games": games}), encoding="utf-8")
+    return path
+
+
+def test_main_dry_run_prints_evening_and_skips_http(tmp_path, capsys, monkeypatch):
+    path = _write_json(tmp_path, [WSH_PHI, VAN_EDM])
+    posted: list = []
+
+    def boom(*_a, **_k):
+        posted.append(1)
+        raise AssertionError("dry-run must not POST")
+
+    monkeypatch.setattr(pub.requests, "post", boom)
+    code = pub.main(
+        ["evening", "--date", "2026-03-31", "--from-json", str(path)],
+    )
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "PHI @ WSH" in out
+    assert "VAN" not in out
+    assert posted == []
+
+
+def test_main_empty_slate_exits_zero_without_send(tmp_path, capsys, monkeypatch):
+    path = _write_json(tmp_path, [VAN_EDM])
+    monkeypatch.setattr(pub, "send_telegram", lambda *_a, **_k: True)
+    code = pub.main(
+        ["morning", "--date", "2026-03-31", "--from-json", str(path), "--post"],
+    )
+    assert code == 0
+    assert fmt.SKIP_POST in capsys.readouterr().out
+
+
+def test_main_post_uses_channel_chat_id(tmp_path, monkeypatch):
+    path = _write_json(tmp_path, [WSH_PHI])
+    seen: dict = {}
+
+    def fake_post(url, json=None, timeout=30):
+        seen["url"] = url
+        seen["json"] = json
+        resp = MagicMock()
+        resp.raise_for_status = MagicMock()
+        return resp
+
+    monkeypatch.setattr(pub, "load_dotenv", lambda _path: None)
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-token")
+    monkeypatch.setenv("TELEGRAM_CHANNEL", "@hockey_v_cifrah")
+    monkeypatch.setattr(pub.requests, "post", fake_post)
+    code = pub.main(
+        ["evening", "--date", "2026-03-31", "--from-json", str(path), "--post"],
+    )
+    assert code == 0
+    assert seen["url"] == "https://api.telegram.org/bottest-token/sendMessage"
+    assert seen["json"]["chat_id"] == "@hockey_v_cifrah"
+    assert "PHI @ WSH" in seen["json"]["text"]
+
+
+def test_main_post_to_alert(tmp_path, monkeypatch):
+    path = _write_json(tmp_path, [WSH_PHI])
+    seen: dict = {}
+
+    def fake_post(url, json=None, timeout=30):
+        seen["json"] = json
+        resp = MagicMock()
+        resp.raise_for_status = MagicMock()
+        return resp
+
+    monkeypatch.setattr(pub, "load_dotenv", lambda _path: None)
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-token")
+    monkeypatch.setenv("TELEGRAM_CHANNEL", "@hockey_v_cifrah")
+    monkeypatch.setenv("TELEGRAM_ALERT_CHAT_ID", "12345")
+    monkeypatch.setattr(pub.requests, "post", fake_post)
+    code = pub.main(
+        [
+            "morning",
+            "--date",
+            "2026-03-31",
+            "--from-json",
+            str(path),
+            "--post",
+            "--to",
+            "alert",
+        ],
+    )
+    assert code == 0
+    assert seen["json"]["chat_id"] == "12345"
+    lead = fmt.morning_lead(seen["json"]["text"])
+    assert "%" not in lead
+    assert "прогноз" not in lead.lower()
+
+
+def test_attach_xg_from_mp_cache(tmp_path):
+    cache = tmp_path / "mp.csv"
+    cache.write_text(
+        "season,team,opposingTeam,home_or_away,gameDate,situation,xGoalsFor\n"
+        "2025,WSH,PHI,H,20260331,5on5,2.8\n"
+        "2025,PHI,WSH,A,20260331,5on5,2.1\n"
+        "2025,WSH,PHI,H,20260331,all,9.9\n",
+        encoding="utf-8",
+    )
+    game = {"home": "WSH", "away": "PHI", "home_score": 4, "away_score": 3, "state": "OFF"}
+    out = pub.attach_xg_from_mp_cache([game], date(2026, 3, 31), cache_path=cache)
+    assert out[0]["xg_home"] == 2.8
+    assert out[0]["xg_away"] == 2.1
+
+
+def test_games_from_predict_filters_and_maps(monkeypatch):
+    def get_slate(_d):
+        return [VAN_EDM, {**WSH_PHI, "home_score": None, "state": "FUT"}]
+
+    def load_context(_d):
+        return {"ok": True}
+
+    def predict_game(_ctx, home, away):
+        assert home == "WSH" and away == "PHI"
+        return {
+            "h": "H",
+            "a": "A",
+            "pred": {
+                "p_home": 0.6,
+                "confidence": "medium",
+                "contribs": {"xg5v5": 1},
+            },
+        }
+
+    def why_factors(_h, _a, _c):
+        return ["WSH stronger 5v5 xG", "PHI on back-to-back", "home ice WSH"]
+
+    rows = pub.games_from_predict(
+        date(2026, 3, 31),
+        get_slate=get_slate,
+        load_context=load_context,
+        predict_game=predict_game,
+        why_factors=why_factors,
+    )
+    assert len(rows) == 1
+    assert rows[0]["home"] == "WSH"
+    assert rows[0]["p_home"] == 0.6
+    assert rows[0]["why"] == ["WSH stronger 5v5 xG", "PHI on back-to-back"]
+
+
+def test_predict_rejected_for_morning(tmp_path, capsys):
+    code = pub.main(["morning", "--date", "2026-03-31", "--predict"])
+    assert code == 1
+    assert "evening" in capsys.readouterr().err

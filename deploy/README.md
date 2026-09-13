@@ -47,7 +47,9 @@ bash "/c/Users/denis/Software/NHL Analytics App/deploy/publish-web.sh"
 
 Не `python scripts/indexnow_ping.py` и не `bash deploy/publish-web.sh` из домашней папки — Python ищет `C:\Users\denis\scripts\...`, а не репозиторий.
 
-Ожидание: ключ отдаёт `a7f3e9c2b84d6015`, sitemap содержит `lastmod` 2026-09-03, `indexnow_ping.py` — **HTTP 202**. Пинг имеет смысл **после** того как ключ доступен на проде (иначе поисковики не подтвердят владение).
+Ожидание: ключ отдаёт `a7f3e9c2b84d6015`, sitemap содержит `lastmod` 2026-09-11, `/favicon.png` и `/favicon.ico` — HTTP 200, `indexnow_ping.py` — **HTTP 202**. Пинг имеет смысл **после** того как ключ доступен на проде (иначе поисковики не подтвердят владение).
+
+После выкладки фавиконки: Яндекс Вебмастер → **Переобход страниц** для `https://hockeynumbers.app/`. Ошибка «робот не смог загрузить фавиконку» снимется после обхода, не сразу.
 
 Подробнее про Bing — `web/README.md`, раздел «Discovered but not crawled».
 

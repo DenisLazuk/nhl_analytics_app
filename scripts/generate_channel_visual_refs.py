@@ -20,6 +20,7 @@ _SCRIPTS = Path(__file__).resolve().parent
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
+import wp_style
 from wsj_style import (
     WSJ_ACCENT,
     WSJ_ACCENT_SOFT,
@@ -79,7 +80,13 @@ def _save(fig, name: str, *, crop: bool = False) -> Path:
     return path
 
 
-def _save_px(fig, name: str, *, size_px: tuple[int, int] = (1280, 1280)) -> Path:
+def _save_px(
+    fig,
+    name: str,
+    *,
+    size_px: tuple[int, int] = (1280, 1280),
+    facecolor: str = WSJ_NEWSPRINT,
+) -> Path:
     """Fixed pixel size for Telegram square / album (no tight crop)."""
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     path = OUT_DIR / name
@@ -88,8 +95,8 @@ def _save_px(fig, name: str, *, size_px: tuple[int, int] = (1280, 1280)) -> Path
     fig.savefig(
         path,
         dpi=DPI,
-        facecolor=WSJ_NEWSPRINT,
-        edgecolor=WSJ_NEWSPRINT,
+        facecolor=facecolor,
+        edgecolor=facecolor,
         bbox_inches=None,
         pad_inches=0,
         format="jpeg",
@@ -749,19 +756,29 @@ def _ch14_club_cover(
     right: tuple[str, str, str],
     right_size: float = 26,
     filename: str,
+    wp_theme: bool = False,
 ) -> Path:
     """Shared CH-14 club card: title, crest, three metrics, watermark."""
-    apply_rc()
+    if wp_theme:
+        wp_style.apply_rc()
+    else:
+        apply_rc()
+    paper = wp_style.WP_PAPER if wp_theme else WSJ_NEWSPRINT
+    ink = wp_style.WP_INK if wp_theme else WSJ_INK
+    body = wp_style.WP_BODY if wp_theme else WSJ_BODY
+    muted = wp_style.WP_MUTED if wp_theme else WSJ_MUTED
+    rule = wp_style.WP_RULE if wp_theme else WSJ_RULE
+    logo_paper = wp_style.WP_PAPER if wp_theme else WSJ_PAPER
     fig = plt.figure(figsize=(1280 / DPI, 1280 / DPI))
-    fig.patch.set_facecolor(WSJ_NEWSPRINT)
-    draw_hairline(fig, y=0.965, color=WSJ_RULE, height=0.002, x0=0.07, width=0.86)
+    fig.patch.set_facecolor(paper)
+    draw_hairline(fig, y=0.965, color=rule, height=0.002, x0=0.07, width=0.86)
 
     fig.text(
         0.07,
         0.93,
         "ПРОГРЕВ К СЕЗОНУ",
         fontproperties=_sans_prop(10, "bold"),
-        color=WSJ_MUTED,
+        color=muted,
         ha="left",
         va="top",
     )
@@ -770,7 +787,7 @@ def _ch14_club_cover(
         0.93,
         slot,
         fontproperties=_sans_prop(10, "bold"),
-        color=WSJ_MUTED,
+        color=muted,
         ha="right",
         va="top",
     )
@@ -779,7 +796,7 @@ def _ch14_club_cover(
         0.855,
         headline,
         fontproperties=_serif_prop(28, "bold"),
-        color=WSJ_INK,
+        color=ink,
         ha="left",
         va="top",
     )
@@ -788,11 +805,11 @@ def _ch14_club_cover(
         0.785,
         subtitle,
         fontproperties=_sans_prop(13),
-        color=WSJ_BODY,
+        color=body,
         ha="left",
         va="top",
     )
-    draw_hairline(fig, y=0.745, color=WSJ_RULE, height=0.002, x0=0.07, width=0.86)
+    draw_hairline(fig, y=0.745, color=rule, height=0.002, x0=0.07, width=0.86)
 
     box_w, box_h = 0.38, 0.38
     box_x, box_y = 0.31, 0.36
@@ -802,8 +819,8 @@ def _ch14_club_cover(
         box_y,
         box_w,
         box_h,
-        facecolor=WSJ_PAPER,
-        edgecolor=WSJ_RULE,
+        facecolor=logo_paper,
+        edgecolor=rule,
         lw=0.6,
     )
     logo = _load_team_logo(abbrev)
@@ -818,7 +835,7 @@ def _ch14_club_cover(
     ax.set_anchor("C")
     ax.set_xticks([])
     ax.set_yticks([])
-    ax.set_facecolor(WSJ_PAPER)
+    ax.set_facecolor(logo_paper)
     for spine in ax.spines.values():
         spine.set_visible(False)
 
@@ -828,7 +845,7 @@ def _ch14_club_cover(
             y,
             hero,
             fontproperties=_serif_prop(size, "bold"),
-            color=WSJ_INK,
+            color=ink,
             ha="center",
             va="top",
         )
@@ -837,7 +854,7 @@ def _ch14_club_cover(
             y - 0.055,
             label,
             fontproperties=_sans_prop(11, "bold"),
-            color=WSJ_BODY,
+            color=body,
             ha="center",
             va="top",
         )
@@ -846,7 +863,7 @@ def _ch14_club_cover(
             y - 0.10,
             note,
             fontproperties=_sans_prop(11),
-            color=WSJ_MUTED,
+            color=muted,
             ha="center",
             va="top",
         )
@@ -854,8 +871,21 @@ def _ch14_club_cover(
     _stack(0.16, 0.60, *left, size=30)
     _stack(0.50, 0.30, *bottom, size=30)
     _stack(0.84, 0.60, *right, size=right_size)
-    draw_watermark(fig)
-    return _save_px(fig, filename)
+    if wp_theme:
+        fig.text(
+            0.07,
+            0.035,
+            "Источники: NHL.com, MoneyPuck.com\n5v5 xG: поправка на счёт и площадку",
+            fontproperties=wp_style._sans_prop(8),
+            color=muted,
+            ha="left",
+            va="bottom",
+            linespacing=1.4,
+        )
+        wp_style.draw_watermark(fig)
+    else:
+        draw_watermark(fig)
+    return _save_px(fig, filename, facecolor=paper)
 
 
 def ref_ch14_wsh_cover() -> Path:
@@ -900,13 +930,28 @@ def ref_ch14_tbl_cover() -> Path:
     )
 
 
+def ref_ch14_tor_cover() -> Path:
+    """Club card 4/6: Toronto, minus-46 and 30th in adjusted 5v5 xG share."""
+    return _ch14_club_cover(
+        slot="4/6",
+        headline="Минус 46 и мимо плей-офф",
+        subtitle="Toronto Maple Leafs · сезон 2025-26",
+        abbrev="TOR",
+        left=("45,3%", "5v5 xG", "30-е из 32"),
+        bottom=("2,26", "5v5 xGA / матч", "30-е из 32"),
+        right=("253–299", "шайбы", "−46"),
+        filename="11_ch14_tor_cover.jpeg",
+        wp_theme=True,
+    )
+
+
 def main() -> None:
     import argparse
 
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--only",
-        choices=["all", "ch13", "ch14-intro", "ch14-wsh", "ch14-min", "ch14-tbl"],
+        choices=["all", "ch13", "ch14-intro", "ch14-wsh", "ch14-min", "ch14-tbl", "ch14-tor"],
         default="all",
     )
     args = parser.parse_args()
@@ -920,6 +965,8 @@ def main() -> None:
         paths = [ref_ch14_min_cover()]
     elif args.only == "ch14-tbl":
         paths = [ref_ch14_tbl_cover()]
+    elif args.only == "ch14-tor":
+        paths = [ref_ch14_tor_cover()]
     else:
         paths = [
             ref_cover_card(),
@@ -932,6 +979,7 @@ def main() -> None:
             ref_ch14_wsh_cover(),
             ref_ch14_min_cover(),
             ref_ch14_tbl_cover(),
+            ref_ch14_tor_cover(),
         ]
     print("Saved reference images:")
     for p in paths:

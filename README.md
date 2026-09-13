@@ -44,3 +44,4 @@ NHL API (ETL): `python scripts/nhl_api_cli.py --date 2026-03-31`.
 SQLite store: `python scripts/nhl_etl_cli.py init` → `sync --date 2026-03-31` → `goalies --date 2026-03-31`.
 Ручные правки: `data/manual/projected_goalies.csv`, `data/manual/injuries.csv` (см. `.example.csv`).
 Лендинг локально: `python scripts/waitlist_server.py` → http://127.0.0.1:8080/
+Publisher в канал (BOT-1, dry-run без `--post`): `python scripts/publish_channel.py evening --date 2026-03-31 --from-json slate.json`

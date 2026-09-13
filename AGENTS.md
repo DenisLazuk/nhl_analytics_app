@@ -58,6 +58,7 @@ python scripts/backtest.py
 python scripts/nhl_api_cli.py --date 2026-03-31
 python scripts/nhl_etl_cli.py init
 python scripts/pipeline_daily.py   # INF-1: ETL heartbeat (без модели и канала)
+python scripts/publish_channel.py evening --date 2026-03-31 --from-json slate.json  # BOT-1 dry-run
 python scripts/waitlist_server.py   # http://127.0.0.1:8080/
 python scripts/ship.py "сообщение"  # ruff + pytest, затем commit/push
 ```

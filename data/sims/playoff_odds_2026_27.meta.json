@@ -1,0 +1,22 @@
+{
+  "asof": "2026-09-12",
+  "season_id": "20262027",
+  "prior_asof": "2026-04-17",
+  "n_sims": 10000,
+  "rng": 42,
+  "n_teams": 32,
+  "n_games": 1344,
+  "method": "TeamState from 2025-26 season priors; moneyline via nhl_predict.predict; each game independent Bernoulli(p_home); 2 pts for a win, 0 for a loss (no OT/SO). Playoffs: top 3 per division + 2 wild cards per conference; tie-break points then wins. Summer 2026 roster moves not applied.",
+  "top6_playoff_pct": {
+    "WSH": 0.4908,
+    "MIN": 0.78,
+    "TBL": 0.7886,
+    "TOR": 0.1732,
+    "CHI": 0.1399,
+    "PIT": 0.5982
+  },
+  "outputs": {
+    "teams": "data/sims/playoff_odds_2026_27.csv",
+    "games": "data/sims/playoff_odds_2026_27_games.csv"
+  }
+}

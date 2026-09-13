@@ -1,0 +1,33 @@
+team,name,conference,division,playoff_pct,expected_points,expected_wins
+COL,Colorado Avalanche,W,C,0.967300,100.1308,50.0654
+CAR,Carolina Hurricanes,E,M,0.870000,94.0718,47.0359
+DAL,Dallas Stars,W,C,0.803800,90.8250,45.4125
+TBL,Tampa Bay Lightning,E,A,0.788600,92.5658,46.2829
+MIN,Minnesota Wild,W,C,0.780000,90.3746,45.1873
+VGK,Vegas Golden Knights,W,P,0.770500,90.1584,45.0792
+OTT,Ottawa Senators,E,A,0.724800,90.5384,45.2692
+EDM,Edmonton Oilers,W,P,0.723000,87.8230,43.9115
+BUF,Buffalo Sabres,E,A,0.664300,87.7274,43.8637
+UTA,Utah Mammoth,W,C,0.652400,87.7090,43.8545
+PIT,Pittsburgh Penguins,E,M,0.598200,87.6360,43.8180
+LAK,Los Angeles Kings,W,P,0.595400,84.5750,42.2875
+CBJ,Columbus Blue Jackets,E,M,0.552700,85.3450,42.6725
+ANA,Anaheim Ducks,W,P,0.540400,82.6050,41.3025
+WSH,Washington Capitals,E,M,0.490800,85.4326,42.7163
+BOS,Boston Bruins,E,A,0.474900,83.2234,41.6117
+MTL,Montréal Canadiens,E,A,0.455700,83.5734,41.7867
+NSH,Nashville Predators,W,C,0.436100,82.1720,41.0860
+NYR,New York Rangers,E,M,0.416100,82.8420,41.4210
+PHI,Philadelphia Flyers,E,M,0.392800,82.6974,41.3487
+DET,Detroit Red Wings,E,A,0.378700,81.3478,40.6739
+NJD,New Jersey Devils,E,M,0.366000,81.4720,40.7360
+CGY,Calgary Flames,W,P,0.358400,78.6798,39.3399
+STL,St. Louis Blues,W,C,0.356200,80.9004,40.4502
+NYI,New York Islanders,E,M,0.344100,81.0242,40.5121
+FLA,Florida Panthers,E,A,0.309100,79.7310,39.8655
+SJS,San Jose Sharks,W,P,0.295700,78.0894,39.0447
+WPG,Winnipeg Jets,W,C,0.266800,79.1248,39.5624
+SEA,Seattle Kraken,W,P,0.255900,76.9054,38.4527
+TOR,Toronto Maple Leafs,E,A,0.173200,76.8338,38.4169
+CHI,Chicago Blackhawks,W,C,0.139900,73.1124,36.5562
+VAN,Vancouver Canucks,W,P,0.058200,68.7530,34.3765
