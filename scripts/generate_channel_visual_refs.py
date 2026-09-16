@@ -875,7 +875,7 @@ def _ch14_club_cover(
         fig.text(
             0.07,
             0.035,
-            "Источники: NHL.com, MoneyPuck.com\n5v5 xG: поправка на счёт и площадку",
+            "Источники: NHL.com, MoneyPuck.com\n5v5 xG: учтены домашний лёд и кто вёл в счёте",
             fontproperties=wp_style._sans_prop(8),
             color=muted,
             ha="left",
@@ -945,13 +945,46 @@ def ref_ch14_tor_cover() -> Path:
     )
 
 
+def ref_ch14_chi_cover() -> Path:
+    """Club card 5/6: Chicago, last in adjusted 5v5 xG share and xGA."""
+    return _ch14_club_cover(
+        slot="5/6",
+        headline="Последние при 5-на-5",
+        subtitle="Chicago Blackhawks · сезон 2025-26",
+        abbrev="CHI",
+        left=("42,3%", "5v5 xG", "32-е из 32"),
+        bottom=("2,42", "5v5 xGA / матч", "32-е из 32"),
+        right=("213–275", "шайбы", "−62"),
+        filename="12_ch14_chi_cover.jpeg",
+        wp_theme=True,
+    )
+
+
+def ref_ch14_pit_cover() -> Path:
+    """Club card 6/6: Pittsburgh, strong attack and 20th in adjusted 5v5 xGA."""
+    return _ch14_club_cover(
+        slot="6/6",
+        headline="Атака сильнее обороны",
+        subtitle="Pittsburgh Penguins · сезон 2025-26",
+        abbrev="PIT",
+        left=("51,6%", "5v5 xG", "11-е из 32"),
+        bottom=("2,11", "5v5 xGA / матч", "20-е из 32"),
+        right=("293–268", "шайбы", "+25"),
+        filename="13_ch14_pit_cover.jpeg",
+        wp_theme=True,
+    )
+
+
 def main() -> None:
     import argparse
 
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--only",
-        choices=["all", "ch13", "ch14-intro", "ch14-wsh", "ch14-min", "ch14-tbl", "ch14-tor"],
+        choices=[
+            "all", "ch13", "ch14-intro", "ch14-wsh", "ch14-min", "ch14-tbl", "ch14-tor", "ch14-chi",
+            "ch14-pit",
+        ],
         default="all",
     )
     args = parser.parse_args()
@@ -967,6 +1000,10 @@ def main() -> None:
         paths = [ref_ch14_tbl_cover()]
     elif args.only == "ch14-tor":
         paths = [ref_ch14_tor_cover()]
+    elif args.only == "ch14-chi":
+        paths = [ref_ch14_chi_cover()]
+    elif args.only == "ch14-pit":
+        paths = [ref_ch14_pit_cover()]
     else:
         paths = [
             ref_cover_card(),
@@ -980,6 +1017,8 @@ def main() -> None:
             ref_ch14_min_cover(),
             ref_ch14_tbl_cover(),
             ref_ch14_tor_cover(),
+            ref_ch14_chi_cover(),
+            ref_ch14_pit_cover(),
         ]
     print("Saved reference images:")
     for p in paths:

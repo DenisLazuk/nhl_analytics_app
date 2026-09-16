@@ -12,6 +12,8 @@ data/nhl.db
 data/manual/projected_goalies.csv
 data/manual/injuries.csv
 data/backups/
+data/preds/*.json
+data/preds/predictions.csv
 
 .venv/
 

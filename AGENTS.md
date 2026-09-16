@@ -59,6 +59,7 @@ python scripts/nhl_api_cli.py --date 2026-03-31
 python scripts/nhl_etl_cli.py init
 python scripts/pipeline_daily.py   # INF-1: ETL heartbeat (без модели и канала)
 python scripts/publish_channel.py evening --date 2026-03-31 --from-json slate.json  # BOT-1 dry-run
+python scripts/log_predictions.py --date 2026-03-31  # BOT-2: лог data/preds/
 python scripts/waitlist_server.py   # http://127.0.0.1:8080/
 python scripts/ship.py "сообщение"  # ruff + pytest, затем commit/push
 ```
@@ -68,7 +69,7 @@ CI (`.github/workflows/ci.yml`): ruff, компиляция, smoke. Полный
 ## Git и секреты
 
 - Коммитить и пушить **только если попросили**.
-- Не коммитить `.env`, токены, `.pem`/`.key`, `data/waitlist/signups.csv`, `data/nhl.db`, `data/backups/`, ручные `data/manual/*.csv` (кроме `.example.csv`).
+- Не коммитить `.env`, токены, `.pem`/`.key`, `data/waitlist/signups.csv`, `data/nhl.db`, `data/backups/`, `data/preds/*.json`, `data/preds/predictions.csv`, ручные `data/manual/*.csv` (кроме `.example.csv`).
 - Токен бота — только `.env` (шаблон: `.env.example`).
 - `--force` по main, `--no-verify`, amend чужого/уже запушенного коммита — нельзя, если явно не попросили.
 - Репозиторий приватный. Не публиковать внутренние планы на hockeynumbers.app.
@@ -86,7 +87,7 @@ CI (`.github/workflows/ci.yml`): ruff, компиляция, smoke. Полный
 - Посты канала и графики Sports.ru: [`content/channel/Визуальный стиль.md`](content/channel/Визуальный%20стиль.md) + `scripts/wp_style.py` (Washington Post: кремовая бумага, serif-заголовок, один синий). Референс — статья про Техас.
 - `scripts/econ_style.py` и `scripts/wsj_style.py` — старые модули; новые картинки не собирать в Economist (красная полоса).
 - Нет клипарта NHL, нет кислотного «ставка зашла».
-- Планирование: статусы править в `ГРАФИК.md` / `доска.html`, формулировки — в `PLAN.md`. Не переписывать план целиком.
+- Планирование: статусы править в `ГРАФИК.md` / `доска.html`, формулировки — в `PLAN.md`. Не переписывать план целиком. Визуал в Cursor — canvas `planning-board` (не открывать HTML через Ctrl+P).
 
 ## Сайт (`web/`)
 

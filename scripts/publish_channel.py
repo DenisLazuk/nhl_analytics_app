@@ -1,7 +1,7 @@
 """BOT-1: format a top-6 morning/evening post and optionally send it to Telegram.
 
-Default is dry-run (stdout). Does not start cron (BOT-3) and does not write the
-prediction log (BOT-2). Do not post archive recaps as today's morning.
+Default is dry-run (stdout). Does not start cron (BOT-3). Prediction log is BOT-2
+(`pred_log` / `log_predictions.py`). Do not post archive recaps as today's morning.
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
 import channel_format as fmt
+import pred_log
 
 Poster = Callable[..., Any]
 
@@ -125,28 +126,14 @@ def games_from_predict(
     predict_game=None,
     why_factors=None,
 ) -> list[dict[str, Any]]:
-    import nhl_predict as model
-
-    get_slate = get_slate or model.get_slate
-    load_context = load_context or model.load_context
-    predict_game = predict_game or model.predict_game
-    why_factors = why_factors or model.why_factors
-    slate = fmt.filter_top6(get_slate(slate_date))
-    if not slate:
-        return []
-    ctx = load_context(slate_date)
-    out: list[dict[str, Any]] = []
-    for game in slate:
-        result = predict_game(ctx, game["home"], game["away"])
-        pred = result["pred"]
-        why = why_factors(result["h"], result["a"], pred["contribs"])
-        row = dict(game)
-        row["p_home"] = pred["p_home"]
-        row["p_away"] = 1.0 - pred["p_home"]
-        row["confidence"] = pred["confidence"]
-        row["why"] = why[:2]
-        out.append(row)
-    return out
+    rows = pred_log.predict_slate(
+        slate_date,
+        get_slate=get_slate,
+        load_context=load_context,
+        predict_game=predict_game,
+        why_factors=why_factors,
+    )
+    return fmt.filter_top6(rows)
 
 
 def resolve_games(
@@ -155,17 +142,25 @@ def resolve_games(
     *,
     from_json: Path | None,
     predict: bool,
+    data_dir: Path | None = None,
 ) -> list[dict[str, Any]]:
     if from_json is not None:
         games = load_slate_json(from_json)
     elif predict:
         if slot != "evening":
             raise ValueError("--predict только для evening")
-        games = games_from_predict(slate_date)
+        games = pred_log.predict_slate(slate_date)
+        pred_log.write_log(slate_date, games, data_dir=data_dir)
     else:
-        games = load_slate_from_store(slate_date)
-        if slot == "morning":
-            games = attach_xg_from_mp_cache(games, slate_date)
+        logged = pred_log.read_log(slate_date, data_dir=data_dir)
+        if slot == "evening" and logged is not None:
+            games = logged["games"]
+        else:
+            games = load_slate_from_store(slate_date)
+            if slot == "morning":
+                games = attach_xg_from_mp_cache(games, slate_date)
+                if logged is not None:
+                    games = pred_log.merge_predictions(games, logged["games"])
     if slot == "morning":
         return fmt.filter_morning(games)
     return fmt.filter_top6(games)
@@ -208,7 +203,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("slot", choices=("morning", "evening"))
     ap.add_argument("--date", required=True, help="дата календаря NHL/ET YYYY-MM-DD")
     ap.add_argument("--from-json", type=Path, help="слайт JSON (контракт ARCHITECTURE §5)")
-    ap.add_argument("--predict", action="store_true", help="вечер: посчитать модель по топ-6")
+    ap.add_argument("--predict", action="store_true", help="вечер: посчитать слайт и записать лог BOT-2")
     ap.add_argument("--post", action="store_true", help="отправить; без флага — dry-run")
     ap.add_argument("--to", choices=("channel", "alert"), default="channel")
     return ap.parse_args(argv)
@@ -235,6 +230,7 @@ def main(argv: list[str] | None = None) -> int:
             slate_date,
             from_json=args.from_json,
             predict=args.predict,
+            data_dir=PROJECT_DIR / "data",
         )
         text = format_post(args.slot, games)
     except ValueError as exc:

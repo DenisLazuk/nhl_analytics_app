@@ -164,7 +164,7 @@ def finish_figure(
     fig.text(
         0.07,
         0.035,
-        textwrap.fill(source, width=70),
+        textwrap.fill(source, width=100),
         fontproperties=_sans_prop(8),
         color=WP_MUTED,
         ha="left",

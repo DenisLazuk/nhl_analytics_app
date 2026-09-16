@@ -254,15 +254,16 @@ def test_games_from_predict_filters_and_maps(monkeypatch):
         return {"ok": True}
 
     def predict_game(_ctx, home, away):
-        assert home == "WSH" and away == "PHI"
         return {
             "h": "H",
             "a": "A",
             "pred": {
-                "p_home": 0.6,
+                "p_home": 0.6 if home == "WSH" else 0.57,
+                "total": 6.1,
                 "confidence": "medium",
                 "contribs": {"xg5v5": 1},
             },
+            "lean": home,
         }
 
     def why_factors(_h, _a, _c):
@@ -278,7 +279,7 @@ def test_games_from_predict_filters_and_maps(monkeypatch):
     assert len(rows) == 1
     assert rows[0]["home"] == "WSH"
     assert rows[0]["p_home"] == 0.6
-    assert rows[0]["why"] == ["WSH stronger 5v5 xG", "PHI on back-to-back"]
+    assert rows[0]["why"][:2] == ["WSH stronger 5v5 xG", "PHI on back-to-back"]
 
 
 def test_predict_rejected_for_morning(tmp_path, capsys):

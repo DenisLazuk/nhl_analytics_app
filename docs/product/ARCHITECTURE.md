@@ -18,7 +18,7 @@
 | ETL / данные | **pandas**, **requests**; кэш `data/api_cache/` | Evolving-Hockey, SportsDataIO |
 | Модель | **`nhl_predict.py`** — ручные веса / эвристики на pandas (не sklearn) | Обучаемые веса — позже (METRICS) |
 | Источники | **NHL API** + **MoneyPuck CSV** (+ атрибуция MP) | Платные API до монетизации |
-| Хранение лога | **CSV** (и при необходимости **SQLite**); публичный трек — Google Sheet | Postgres не блокер ежедневки |
+| Хранение лога | **CSV + JSON дня** `data/preds/` (**BOT-2 ✅ 13.09**); публичный трек — Google Sheet | Postgres не блокер ежедневки
 | Планировщик | **cron** (VPS) / **Task Scheduler** (ПК); APScheduler ок внутри скрипта | Redis + Celery |
 | Публикация канала | Скрипт → **Telegram Bot API** → канал; шаблоны утро/вечер, фильтр **топ-6** | Max/VK до триггера риска |
 | Бот (команды) | Тонкий клиент **над логом дня**, не гоняет модель; язык — **DIS-8** | Бот → NHL/MP напрямую |
@@ -193,7 +193,7 @@ flowchart LR
 - Если бота будешь поддерживать **ты** один — лучше **Python**, иначе отладка двух стеков на VPS 441 ₽.  
 - Решение зафиксировать до **конца сентября (~30.09)**, задача **DIS-8** (вынесено из DIS-4; стек без языка бота — к 14.08).
 
-Контракт на выдачу дня (черновик):
+Контракт на выдачу дня (**BOT-2**, файл `data/preds/YYYY-MM-DD.json`; сводка `data/preds/predictions.csv`):
 
 ```json
 {
@@ -207,7 +207,8 @@ flowchart LR
       "p_away": 0.57,
       "total_goals": 6.1,
       "confidence": "medium",
-      "why": ["5v5 xG", "B2B", "goalie"]
+      "why": ["5v5 xG", "B2B", "goalie"],
+      "lean": "EDM"
     }
   ]
 }
