@@ -166,10 +166,17 @@ def resolve_games(
     return fmt.filter_top6(games)
 
 
-def format_post(slot: str, games: list[dict[str, Any]]) -> str:
+def format_post(
+    slot: str,
+    games: list[dict[str, Any]],
+    *,
+    preseason: bool = False,
+) -> str:
     if slot == "morning":
-        return fmt.format_morning(games)
-    return fmt.format_evening(games)
+        text = fmt.format_morning(games)
+    else:
+        text = fmt.format_evening(games)
+    return fmt.with_preseason(text, preseason)
 
 
 def resolve_chat_id(target: str) -> str:
@@ -206,6 +213,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--predict", action="store_true", help="вечер: посчитать слайт и записать лог BOT-2")
     ap.add_argument("--post", action="store_true", help="отправить; без флага — dry-run")
     ap.add_argument("--to", choices=("channel", "alert"), default="channel")
+    ap.add_argument(
+        "--preseason",
+        action="store_true",
+        help="CH-10a: тот же каркас + пометка «экспериментально, предсезонка»",
+    )
     return ap.parse_args(argv)
 
 
@@ -232,7 +244,7 @@ def main(argv: list[str] | None = None) -> int:
             predict=args.predict,
             data_dir=PROJECT_DIR / "data",
         )
-        text = format_post(args.slot, games)
+        text = format_post(args.slot, games, preseason=args.preseason)
     except ValueError as exc:
         print(f"[publish] {exc}", file=sys.stderr)
         return 1

@@ -1,0 +1,253 @@
+{
+  "asof": "2026-09-19",
+  "season_id": "20262027",
+  "prior_asof": "2026-04-17",
+  "n_sims": 10000,
+  "rng": 42,
+  "n_teams": 32,
+  "n_games": 1344,
+  "method": "TeamState from 2025-26 season priors; moneyline via nhl_predict.predict; each game independent Bernoulli(p_home); 2 pts for a win, 0 for a loss (no OT/SO). Playoffs: top 3 per division + 2 wild cards per conference; tie-break points then wins. Summer 2026 roster moves applied via data/offseason_2026/adjustments.csv (goalie tandem sv/ga shift + role-based 5v5 xG% shift, see offseason_2026.py).",
+  "top6_playoff_pct": {
+    "WSH": 0.4932,
+    "MIN": 0.697,
+    "TBL": 0.7462,
+    "TOR": 0.1111,
+    "CHI": 0.2316,
+    "PIT": 0.4581
+  },
+  "outputs": {
+    "teams": "data/sims/playoff_odds_2026_27_offseason_age.csv",
+    "games": "data/sims/playoff_odds_2026_27_offseason_age_games.csv"
+  },
+  "offseason_adjustments": {
+    "ANA": {
+      "dsv": 0.0001,
+      "dga_pg": -0.002,
+      "dxg_pp": -1.45,
+      "tandem": "Lukas Dostal / Ville Husso"
+    },
+    "BOS": {
+      "dsv": 0.0002,
+      "dga_pg": -0.006,
+      "dxg_pp": -0.25,
+      "tandem": "Jeremy Swayman / Michael DiPietro"
+    },
+    "BUF": {
+      "dsv": 0.0004,
+      "dga_pg": -0.012,
+      "dxg_pp": -0.75,
+      "tandem": "Alex Lyon / Ukko-Pekka Luukkonen"
+    },
+    "CAR": {
+      "dsv": 0.0041,
+      "dga_pg": -0.097,
+      "dxg_pp": -0.25,
+      "tandem": "Brandon Bussi / Pyotr Kochetkov"
+    },
+    "CBJ": {
+      "dsv": 0.0001,
+      "dga_pg": -0.003,
+      "dxg_pp": -0.575,
+      "tandem": "Jet Greaves / Cam Talbot"
+    },
+    "CGY": {
+      "dsv": 0.0001,
+      "dga_pg": -0.004,
+      "dxg_pp": -0.25,
+      "tandem": "Dustin Wolf / Devin Cooley"
+    },
+    "CHI": {
+      "dsv": -0.0007,
+      "dga_pg": 0.021,
+      "dxg_pp": 0.5,
+      "tandem": "Spencer Knight / Arvid Soderblom"
+    },
+    "COL": {
+      "dsv": 0.0008,
+      "dga_pg": -0.022,
+      "dxg_pp": -0.538,
+      "tandem": "Scott Wedgewood / Mackenzie Blackwood"
+    },
+    "DAL": {
+      "dsv": 0.0001,
+      "dga_pg": -0.003,
+      "dxg_pp": -0.25,
+      "tandem": "Jake Oettinger / Casey DeSmith"
+    },
+    "DET": {
+      "dsv": -0.0001,
+      "dga_pg": 0.003,
+      "dxg_pp": -0.475,
+      "tandem": "John Gibson / Daniil Tarasov"
+    },
+    "EDM": {
+      "dsv": -0.0045,
+      "dga_pg": 0.121,
+      "dxg_pp": -0.25,
+      "tandem": "Frederik Andersen / Tristan Jarry"
+    },
+    "FLA": {
+      "dsv": 0.0018,
+      "dga_pg": -0.048,
+      "dxg_pp": 0.163,
+      "tandem": "Jacob Markstrom / Akira Schmid"
+    },
+    "LAK": {
+      "dsv": -0.0,
+      "dga_pg": 0.001,
+      "dxg_pp": 0.278,
+      "tandem": "Darcy Kuemper / Anton Forsberg"
+    },
+    "MIN": {
+      "dsv": -0.0,
+      "dga_pg": 0.001,
+      "dxg_pp": -1.487,
+      "tandem": "Filip Gustavsson / Jesper Wallstedt"
+    },
+    "MTL": {
+      "dsv": -0.0011,
+      "dga_pg": 0.031,
+      "dxg_pp": 0.5,
+      "tandem": "Jakub Dobes / Samuel Montembeault"
+    },
+    "NJD": {
+      "dsv": 0.0018,
+      "dga_pg": -0.049,
+      "dxg_pp": 1.25,
+      "tandem": "Jake Allen / David Rittich"
+    },
+    "NSH": {
+      "dsv": 0.0002,
+      "dga_pg": -0.007,
+      "dxg_pp": -0.25,
+      "tandem": "Juuse Saros / Justus Annunen"
+    },
+    "NYI": {
+      "dsv": -0.0023,
+      "dga_pg": 0.065,
+      "dxg_pp": 0.0,
+      "tandem": "Ilya Sorokin / Vitek Vanecek"
+    },
+    "NYR": {
+      "dsv": 0.0004,
+      "dga_pg": -0.012,
+      "dxg_pp": 0.5,
+      "tandem": "Igor Shesterkin / Joonas Korpisalo"
+    },
+    "OTT": {
+      "dsv": -0.0027,
+      "dga_pg": 0.065,
+      "dxg_pp": 0.0,
+      "tandem": "Linus Ullmark / Samuel Ersson"
+    },
+    "PHI": {
+      "dsv": 0.0063,
+      "dga_pg": -0.161,
+      "dxg_pp": 0.0,
+      "tandem": "Dan Vladar / Joseph Woll"
+    },
+    "PIT": {
+      "dsv": 0.0013,
+      "dga_pg": -0.035,
+      "dxg_pp": -0.783,
+      "tandem": "Arturs Silovs / Sergei Murashov"
+    },
+    "SEA": {
+      "dsv": 0.0001,
+      "dga_pg": -0.004,
+      "dxg_pp": -0.208,
+      "tandem": "Joey Daccord / Philipp Grubauer"
+    },
+    "SJS": {
+      "dsv": -0.0003,
+      "dga_pg": 0.008,
+      "dxg_pp": -0.516,
+      "tandem": "Yaroslav Askarov / Alex Nedeljkovic"
+    },
+    "STL": {
+      "dsv": 0.0007,
+      "dga_pg": -0.02,
+      "dxg_pp": 0.229,
+      "tandem": "Joel Hofer / Jordan Binnington"
+    },
+    "TBL": {
+      "dsv": -0.0016,
+      "dga_pg": 0.041,
+      "dxg_pp": 0.5,
+      "tandem": "Andrei Vasilevskiy / Jonas Johansson"
+    },
+    "TOR": {
+      "dsv": -0.0054,
+      "dga_pg": 0.176,
+      "dxg_pp": 0.417,
+      "tandem": "Sergei Bobrovsky / Anthony Stolarz"
+    },
+    "UTA": {
+      "dsv": 0.0011,
+      "dga_pg": -0.029,
+      "dxg_pp": 0.25,
+      "tandem": "Karel Vejmelka / Michael Hrabal"
+    },
+    "VAN": {
+      "dsv": -0.0012,
+      "dga_pg": 0.035,
+      "dxg_pp": -0.896,
+      "tandem": "Kevin Lankinen / Nikita Tolopilo"
+    },
+    "VGK": {
+      "dsv": -0.001,
+      "dga_pg": 0.024,
+      "dxg_pp": -0.25,
+      "tandem": "Adin Hill / Carter Hart"
+    },
+    "WPG": {
+      "dsv": -0.0022,
+      "dga_pg": 0.061,
+      "dxg_pp": 0.25,
+      "tandem": "Connor Hellebuyck / Stuart Skinner"
+    },
+    "WSH": {
+      "dsv": -0.0019,
+      "dga_pg": 0.055,
+      "dxg_pp": 1.221,
+      "tandem": "Logan Thompson / Charlie Lindgren"
+    }
+  },
+  "age_adjustment": {
+    "k_pp_per_year": 1.0,
+    "xg5v5_shift_pp": {
+      "ANA": 1.14,
+      "BOS": 0.3,
+      "BUF": 2.5,
+      "CAR": -0.23,
+      "CBJ": 0.61,
+      "CGY": 0.16,
+      "CHI": 2.22,
+      "COL": -1.81,
+      "DAL": 0.24,
+      "DET": 0.83,
+      "EDM": -0.89,
+      "FLA": -0.78,
+      "LAK": -1.58,
+      "MIN": -1.14,
+      "MTL": 2.43,
+      "NJD": 0.25,
+      "NSH": -1.07,
+      "NYI": -0.39,
+      "NYR": 0.32,
+      "OTT": 0.37,
+      "PHI": 1.1,
+      "PIT": -2.22,
+      "SEA": -0.02,
+      "SJS": 1.37,
+      "STL": 0.57,
+      "TBL": -0.94,
+      "TOR": -1.05,
+      "UTA": 0.05,
+      "VAN": 1.1,
+      "VGK": -1.25,
+      "WPG": -1.8,
+      "WSH": -0.41
+    }
+  }
+}

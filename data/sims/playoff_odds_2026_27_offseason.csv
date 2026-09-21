@@ -1,0 +1,33 @@
+team,name,conference,division,playoff_pct,expected_points,expected_wins
+COL,Colorado Avalanche,W,C,0.967000,99.9636,49.9818
+CAR,Carolina Hurricanes,E,M,0.878600,94.7400,47.3700
+DAL,Dallas Stars,W,C,0.802700,90.7978,45.3989
+TBL,Tampa Bay Lightning,E,A,0.790900,92.8528,46.4264
+VGK,Vegas Golden Knights,W,P,0.767900,89.9132,44.9566
+MIN,Minnesota Wild,W,C,0.737800,89.0246,44.5123
+OTT,Ottawa Senators,E,A,0.703500,90.0526,45.0263
+EDM,Edmonton Oilers,W,P,0.692300,86.7808,43.3904
+UTA,Utah Mammoth,W,C,0.683600,88.4382,44.2191
+BUF,Buffalo Sabres,E,A,0.639700,87.1540,43.5770
+LAK,Los Angeles Kings,W,P,0.628300,85.0848,42.5424
+PIT,Pittsburgh Penguins,E,M,0.565700,87.1392,43.5696
+CBJ,Columbus Blue Jackets,E,M,0.519000,84.8252,42.4126
+WSH,Washington Capitals,E,M,0.514500,86.3052,43.1526
+ANA,Anaheim Ducks,W,P,0.493200,81.3532,40.6766
+MTL,Montréal Canadiens,E,A,0.469300,83.9504,41.9752
+BOS,Boston Bruins,E,A,0.468800,83.1380,41.5690
+PHI,Philadelphia Flyers,E,M,0.443900,84.1776,42.0888
+NSH,Nashville Predators,W,C,0.440100,82.1610,41.0805
+NYR,New York Rangers,E,M,0.431800,83.5196,41.7598
+NJD,New Jersey Devils,E,M,0.427400,83.2516,41.6258
+STL,St. Louis Blues,W,C,0.388300,81.5202,40.7601
+CGY,Calgary Flames,W,P,0.372500,78.6914,39.3457
+DET,Detroit Red Wings,E,A,0.353300,80.9440,40.4720
+FLA,Florida Panthers,E,A,0.334900,80.4276,40.2138
+NYI,New York Islanders,E,M,0.313600,80.5544,40.2772
+SJS,San Jose Sharks,W,P,0.288900,77.7252,38.8626
+WPG,Winnipeg Jets,W,C,0.267200,79.0704,39.5352
+SEA,Seattle Kraken,W,P,0.265100,76.9676,38.4838
+CHI,Chicago Blackhawks,W,C,0.155200,73.6532,36.8266
+TOR,Toronto Maple Leafs,E,A,0.145100,76.0052,38.0026
+VAN,Vancouver Canucks,W,P,0.049900,67.8174,33.9087

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 TOP6 = ("WSH", "MIN", "TBL", "TOR", "CHI", "PIT")
@@ -45,14 +46,51 @@ TEAM_RU = {
 }
 
 SKIP_POST = "нет матчей топ-6 — пост не отправляем"
+PRESEASON_MARK = "экспериментально, предсезонка"
+WATCH_DEFAULT = "моменты при 5 на 5 и надежность вратарей"
+
+_ABBREV = r"([A-Z]{3})"
+_PCT = r"(\d+(?:\.\d+)?%)"
+_REC = r"(\d+-\d+-\d+)"
+_DEC = r"(\d+\.\d+)"
+_RE_XG_SEASON = re.compile(
+    rf"^{_ABBREV} stronger 5v5 xG \({_PCT} vs {_PCT} season\)$"
+)
+_RE_XG_SHORT = re.compile(rf"^{_ABBREV} stronger 5v5 xG$")
+_RE_XG_L10 = re.compile(
+    rf"^{_ABBREV} better 5v5 xG trend last 10 \({_PCT} vs {_PCT}\)$"
+)
+_RE_SPECIAL = re.compile(
+    rf"^{_ABBREV} better special teams \(PP {_PCT} / PK {_PCT}\)$"
+)
+_RE_STARTER = re.compile(rf"^{_ABBREV} projected starter (.+) \(Sv% {_DEC}\)$")
+_RE_SAVE = re.compile(
+    rf"^{_ABBREV} goaltending edge \(team Sv% {_DEC} vs {_DEC}\)$"
+)
+_RE_FORM = re.compile(rf"^{_ABBREV} hotter form \({_REC} vs {_REC} last 10\)$")
+_RE_GDIFF = re.compile(
+    rf"^{_ABBREV} better EN-adjusted goal differential "
+    rf"\({_DEC} GF / {_DEC} GA per game\)$"
+)
+_RE_INJURY = re.compile(rf"^{_ABBREV} injury flag \(.+\)$")
+_RE_OUT = re.compile(rf"^{_ABBREV} out of playoff race$")
+_RE_FADING = re.compile(rf"^{_ABBREV} fading from playoff race$")
+_RE_LOCKED = re.compile(rf"^{_ABBREV} playoff spot locked$")
+_RE_B2B = re.compile(rf"^{_ABBREV} on back-to-back$")
+_RE_LAYOFF = re.compile(rf"^{_ABBREV} first game after a (\d+)-day break$")
+_RE_HOME = re.compile(rf"^home ice {_ABBREV}$")
 
 _WHY_RU = (
-    (("back-to-back", "b2b"), "бэк-ту-бэк"),
+    (("back-to-back", "b2b"), "второй день подряд"),
     (("special",), "спецбригады"),
     (("goalie", "starter", "goaltend", "sv%"), "надежность вратарей"),
     (("layoff", "break"), "длинная пауза"),
     (("injury",), "травмы"),
-    (("5v5", "xg"), "форма 5v5"),
+    (("hotter form",), "мощнее в последних 10 матчах"),
+    (("goal differential",), "разница шайб"),
+    (("home ice",), "домашний лёд"),
+    (("playoff",), "гонка плей-офф"),
+    (("5v5", "xg"), "моменты при 5 на 5"),
 )
 
 
@@ -70,8 +108,16 @@ def top6_rank(game: dict[str, Any]) -> int:
 
 
 def filter_top6(games: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Keep top-6 only; one slate → one post, anchors WSH then MIN first."""
     kept = [g for g in games if involves_top6(g)]
     return sorted(kept, key=top6_rank)
+
+
+def with_preseason(text: str, preseason: bool) -> str:
+    """CH-10a: same morning/evening body plus the PRD preseason mark."""
+    if not text or not preseason:
+        return text
+    return f"{PRESEASON_MARK}\n\n{text}"
 
 
 def is_finished(game: dict[str, Any]) -> bool:
@@ -130,12 +176,12 @@ def _xg_pair(game: dict[str, Any]) -> tuple[float, float] | None:
 def _moments_line(hero: str, game: dict[str, Any], won: bool) -> tuple[str, bool]:
     pair = _xg_pair(game)
     if pair is None:
-        return "xG по этой игре ещё нет — смотрим табло.", False
+        return "xG по этой игре ещё нет — смотрим на табло.", False
     xg_home, xg_away = pair
     hero_xg, opp_xg = (xg_home, xg_away) if hero == game["home"] else (xg_away, xg_home)
     total = hero_xg + opp_xg
     if total <= 0:
-        return "xG по этой игре ещё нет — смотрим табло.", False
+        return "xG по этой игре ещё нет — смотрим на табло.", False
     share = hero_xg / total
     if won:
         if share >= 0.52:
@@ -143,27 +189,27 @@ def _moments_line(hero: str, game: dict[str, Any], won: bool) -> tuple[str, bool
         elif share <= 0.45:
             verdict = "не заслужили"
         else:
-            verdict = "ровнее"
+            verdict = "равенство"
     elif share >= 0.55:
         verdict = "играли лучше, чем счёт на табло"
     elif share <= 0.45:
-        verdict = "по моментам тоже слабее"
+        verdict = "тоже слабее"
     else:
-        verdict = "ровнее"
-    xg_line = f"5v5 xG {_fmt_xg(hero_xg)}–{_fmt_xg(opp_xg)}."
+        verdict = "равенство"
+    xg_line = f"xG при 5 на 5 {_fmt_xg(hero_xg)}–{_fmt_xg(opp_xg)}."
     return f"По моментам — {verdict}. {xg_line}", True
 
 
 def _meaning_line(name: str, won: bool, deserved: bool | None) -> str:
     if won and deserved is False:
-        return f"Для {name} это значит: очки есть, по игре — вопрос к следующей ночи."
+        return f"Для {name} это значит: очки набрали, по игре есть вопросы."
     if won and deserved is None:
-        return f"Для {name} это значит: счёт есть; картину по моментам уточним, когда подтянется xG."
+        return f"Для {name} это значит: счёт на табло; картину по моментам уточним, когда подтянется xG."
     if won:
-        return f"Для {name} это значит: ночь закрыта по делу, не «украли»."
+        return f"Для {name} это значит: все по делу, взяли своё."
     if deserved is True:
-        return f"Для {name} это значит, что табло обмануло — смотрим, повторится ли картина."
-    return f"Для {name} это значит: очков не взяли; одна ночь — не приговор."
+        return f"Для {name} это значит, что табло обмануло, дальше будем смотреть, повторится ли картина."
+    return f"Для {name} это значит: очков не взяли, одна ночь — не приговор."
 
 
 def _model_p_hero(game: dict[str, Any], hero: str) -> float | None:
@@ -207,11 +253,12 @@ def format_morning(games: list[dict[str, Any]]) -> str:
         p_hero = _model_p_hero(game, hero)
         if p_hero is not None:
             footer_bits.append(f"{hero} ~{fmt_pct(p_hero)}")
-    footer = "Не финансовый совет"
+    footer_parts: list[str] = []
     if footer_bits:
-        footer = "Модель до матча (не лид): " + "; ".join(footer_bits) + ". " + footer
+        footer_parts.append("Модель до матча (не лид): " + "; ".join(footer_bits) + ".")
     if used_xg:
-        footer += "\nxG: MoneyPuck"
+        footer_parts.append("xG: MoneyPuck")
+    footer = "\n".join(footer_parts)
     return "\n\n".join(blocks) + f"\n\n{FOOTER_MARK}\n{footer}"
 
 
@@ -219,24 +266,102 @@ def _has_cyrillic(text: str) -> bool:
     return any("а" <= ch.lower() <= "я" or ch.lower() == "ё" for ch in text)
 
 
-def why_ru(item: str) -> str:
-    raw = item.strip()
-    if not raw:
-        return raw
-    if _has_cyrillic(raw):
-        return raw
+def _ru_pct(value: str) -> str:
+    return value.replace(".", ",")
+
+
+def _ru_num(value: str) -> str:
+    return value.replace(".", ",")
+
+
+def _translate_why_en(raw: str) -> str:
+    m = _RE_XG_SEASON.match(raw)
+    if m:
+        team, left, right = team_ru(m[1]), _ru_pct(m[2]), _ru_pct(m[3])
+        return f"моменты при 5 на 5 — {team} сильнее ({left} против {right} за сезон)"
+    m = _RE_XG_SHORT.match(raw)
+    if m:
+        return f"моменты при 5 на 5 — {team_ru(m[1])} сильнее"
+    m = _RE_XG_L10.match(raw)
+    if m:
+        team, left, right = team_ru(m[1]), _ru_pct(m[2]), _ru_pct(m[3])
+        return (
+            f"моменты при 5 на 5 — {team} лучше за последние 10 "
+            f"({left} против {right})"
+        )
+    m = _RE_SPECIAL.match(raw)
+    if m:
+        team, pp, pk = team_ru(m[1]), _ru_pct(m[2]), _ru_pct(m[3])
+        return f"спецбригады — {team} сильнее (большинство {pp}, меньшинство {pk})"
+    m = _RE_STARTER.match(raw)
+    if m:
+        return f"вратарь: {m[2]}"
+    m = _RE_SAVE.match(raw)
+    if m:
+        return f"надежность вратарей — {team_ru(m[1])} лучше"
+    m = _RE_FORM.match(raw)
+    if m:
+        return f"{team_ru(m[1])} мощнее в последних 10 матчах ({m[2]} против {m[3]})"
+    m = _RE_GDIFF.match(raw)
+    if m:
+        team, gf, ga = team_ru(m[1]), _ru_num(m[2]), _ru_num(m[3])
+        return (
+            f"{team} лучше по разнице шайб "
+            f"({gf} забитых / {ga} пропущенных за матч)"
+        )
+    m = _RE_INJURY.match(raw)
+    if m:
+        return f"травмы: {team_ru(m[1])}"
+    m = _RE_OUT.match(raw)
+    if m:
+        return f"{team_ru(m[1])} вне гонки плей-офф"
+    m = _RE_FADING.match(raw)
+    if m:
+        return f"{team_ru(m[1])} теряет шансы на плей-офф"
+    m = _RE_LOCKED.match(raw)
+    if m:
+        return f"{team_ru(m[1])} уже обеспечил плей-офф"
+    m = _RE_B2B.match(raw)
+    if m:
+        return f"{team_ru(m[1])} играют второй день подряд"
+    m = _RE_LAYOFF.match(raw)
+    if m:
+        return f"{team_ru(m[1])} после паузы {m[2]} дней"
+    m = _RE_HOME.match(raw)
+    if m:
+        return f"домашний лёд: {team_ru(m[1])}"
     low = raw.lower()
     for keys, ru in _WHY_RU:
         if any(key in low for key in keys):
             return ru
-    return raw
+    return ""
+
+
+def why_ru(item: str) -> str:
+    raw = item.strip()
+    if not raw:
+        return ""
+    if _has_cyrillic(raw):
+        return raw
+    return _translate_why_en(raw)
 
 
 def watch_line(game: dict[str, Any]) -> str:
-    why = game.get("why") or []
-    parts = [why_ru(str(item)) for item in why[:2] if str(item).strip()]
+    parts: list[str] = []
+    seen: set[str] = set()
+    for item in game.get("why") or []:
+        ru = why_ru(str(item))
+        if not ru or ru in seen:
+            continue
+        seen.add(ru)
+        parts.append(ru)
+        if len(parts) == 2:
+            break
     if not parts:
-        return "форма 5v5 и надежность вратарей"
+        return WATCH_DEFAULT
+    prefix = "моменты при 5 на 5 — "
+    if len(parts) == 2 and parts[0].startswith(prefix) and parts[1].startswith(prefix):
+        parts[1] = parts[1][len(prefix) :]
     return "; ".join(parts)
 
 
@@ -264,10 +389,10 @@ def format_evening(games: list[dict[str, Any]]) -> str:
             p_home, p_away = pair
             chunk += (
                 f"\nОриентир модели: {game['home']} {fmt_pct(p_home)} / "
-                f"{game['away']} {fmt_pct(p_away)} (не гарантия)."
+                f"{game['away']} {fmt_pct(p_away)}."
             )
         blocks.append(chunk)
-    return "\n\n".join(blocks) + "\n\n⚠️ Аналитика, не призыв ставить"
+    return "\n\n".join(blocks) + "\n\n⚠️ Прогноз модели, а не гарантия результата. Все попадания и ошибки фиксируются публично"
 
 
 def morning_lead(text: str) -> str:

@@ -1,0 +1,33 @@
+team,name,conference,division,playoff_pct,expected_points,expected_wins
+COL,Colorado Avalanche,W,C,0.952900,98.2114,49.1057
+CAR,Carolina Hurricanes,E,M,0.871600,94.5058,47.2529
+DAL,Dallas Stars,W,C,0.818200,91.1276,45.5638
+TBL,Tampa Bay Lightning,E,A,0.746200,91.8006,45.9003
+VGK,Vegas Golden Knights,W,P,0.728500,88.6480,44.3240
+BUF,Buffalo Sabres,E,A,0.723100,89.6668,44.8334
+OTT,Ottawa Senators,E,A,0.706200,90.3468,45.1734
+MIN,Minnesota Wild,W,C,0.697000,87.8556,43.9278
+UTA,Utah Mammoth,W,C,0.693100,88.5628,44.2814
+EDM,Edmonton Oilers,W,P,0.664100,85.8744,42.9372
+MTL,Montréal Canadiens,E,A,0.568500,86.4418,43.2209
+LAK,Los Angeles Kings,W,P,0.561100,83.4798,41.7399
+ANA,Anaheim Ducks,W,P,0.553800,82.5790,41.2895
+CBJ,Columbus Blue Jackets,E,M,0.541200,85.4518,42.7259
+WSH,Washington Capitals,E,M,0.493200,85.8676,42.9338
+PHI,Philadelphia Flyers,E,M,0.485100,85.3256,42.6628
+BOS,Boston Bruins,E,A,0.464500,83.3624,41.6812
+PIT,Pittsburgh Penguins,E,M,0.458100,84.8230,42.4115
+NYR,New York Rangers,E,M,0.443100,83.8414,41.9207
+NJD,New Jersey Devils,E,M,0.430900,83.4728,41.7364
+STL,St. Louis Blues,W,C,0.423800,82.1892,41.0946
+NSH,Nashville Predators,W,C,0.397900,81.1138,40.5569
+CGY,Calgary Flames,W,P,0.384800,78.9142,39.4571
+DET,Detroit Red Wings,E,A,0.377400,81.7348,40.8674
+SJS,San Jose Sharks,W,P,0.347100,79.1746,39.5873
+NYI,New York Islanders,E,M,0.295600,80.1234,40.0617
+FLA,Florida Panthers,E,A,0.284200,79.5362,39.7681
+SEA,Seattle Kraken,W,P,0.270100,76.9694,38.4847
+CHI,Chicago Blackhawks,W,C,0.231600,75.9518,37.9759
+WPG,Winnipeg Jets,W,C,0.212000,77.2800,38.6400
+TOR,Toronto Maple Leafs,E,A,0.111100,74.8310,37.4155
+VAN,Vancouver Canucks,W,P,0.064000,68.9366,34.4683

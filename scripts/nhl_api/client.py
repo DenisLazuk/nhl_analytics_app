@@ -21,7 +21,10 @@ def get_json(url: str, params: dict | None = None, use_cache: bool = True) -> di
     key = hashlib.md5(f"{url}|{json.dumps(params, sort_keys=True)}".encode()).hexdigest()
     cache = API_CACHE_DIR / f"{key}.json"
     if use_cache and cache.exists():
-        return json.loads(cache.read_text(encoding="utf-8"))
+        try:
+            return json.loads(cache.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            cache.unlink()  # битый/пустой кэш — перезапросить
     r = requests.get(url, params=params, headers=UA, timeout=60)
     r.raise_for_status()
     data = r.json()

@@ -64,6 +64,30 @@ def test_filter_orders_anchors_first():
     assert [fmt.hero_abbrev(g) for g in kept] == ["WSH", "MIN", "TBL"]
 
 
+def test_morning_one_post_anchors_first():
+    tbl = {
+        "home": "TBL",
+        "away": "BOS",
+        "home_score": 3,
+        "away_score": 1,
+        "state": "OFF",
+    }
+    text = fmt.format_morning([tbl, MIN_COL, WSH_PHI, VAN_EDM])
+    assert text.count("Счёт на табло:") == 3
+    assert text.index("КЭПИТАЛЗ") < text.index("УАЙЛД") < text.index("ЛАЙТНИНГ")
+    assert "VAN" not in text
+    assert "EDM" not in text
+
+
+def test_preseason_mark_same_body():
+    body = fmt.format_morning([WSH_PHI])
+    marked = fmt.with_preseason(body, True)
+    assert marked.startswith(fmt.PRESEASON_MARK + "\n\n")
+    assert marked.endswith(body)
+    assert fmt.with_preseason("", True) == ""
+    assert fmt.with_preseason(body, False) == body
+
+
 def test_both_top6_hero_is_anchor():
     assert fmt.hero_abbrev(TOR_WSH) == "WSH"
 
@@ -85,7 +109,7 @@ def test_morning_lead_has_score_no_percent_no_prognoz():
     assert text.index("КЭПИТАЛЗ") < text.index("54%")
     assert text.rfind("—") < text.rfind("%")
     assert "MoneyPuck" in text
-    assert "Не финансовый совет" in text
+    assert "Не финансовый совет" not in text
 
 
 def test_morning_uses_xG_verdict_and_ot_suffix():
@@ -110,19 +134,93 @@ def test_evening_keeps_percent_and_disclaimer():
     assert "Сегодня ночью: PHI @ WSH" in text
     assert "WSH 54%" in text
     assert "PHI 46%" in text
-    assert "бэк-ту-бэк" in text
-    assert "форма 5v5" in text
+    assert "моменты при 5 на 5 — Кэпиталз сильнее" in text
+    assert "Флайерз играют второй день подряд" in text
+    assert "форма 5v5" not in text
+    assert "stronger" not in text
     assert "ставь" not in text
-    assert "не призыв ставить" in text
+    assert "не гарантия результата" in text
 
 
 def test_evening_without_model_still_posts_watch_line():
     game = {"home": "TBL", "away": "CHI"}
     text = fmt.format_evening([game])
     assert "CHI @ TBL" in text
-    assert "форма 5v5 и надежность вратарей" in text
+    assert fmt.WATCH_DEFAULT in text
     assert "%" not in text
-    assert "не призыв ставить" in text
+    assert "не гарантия результата" in text
+
+
+def test_morning_loss_weaker_xg_no_repeat():
+    game = {
+        "home": "CHI",
+        "away": "WPG",
+        "home_score": 3,
+        "away_score": 4,
+        "state": "OFF",
+        "outcome": "OT",
+        "xg_home": 1.6,
+        "xg_away": 2.1,
+    }
+    text = fmt.format_morning([game])
+    assert "По моментам — тоже слабее" in text
+    assert "По моментам — по моментам" not in text
+    assert "xG при 5 на 5 1,6–2,1" in text
+
+
+def test_why_ru_model_factors_stay_russian():
+    samples = {
+        "WSH stronger 5v5 xG (51.2% vs 48.8% season)":
+            "моменты при 5 на 5 — Кэпиталз сильнее (51,2% против 48,8% за сезон)",
+        "WSH stronger 5v5 xG": "моменты при 5 на 5 — Кэпиталз сильнее",
+        "MIN better 5v5 xG trend last 10 (54.1% vs 47.0%)":
+            "моменты при 5 на 5 — Уайлд лучше за последние 10 (54,1% против 47,0%)",
+        "WSH better EN-adjusted goal differential (2.97 GF / 2.73 GA per game)":
+            "Кэпиталз лучше по разнице шайб (2,97 забитых / 2,73 пропущенных за матч)",
+        "BUF hotter form (6-3-1 vs 5-5-0 last 10)":
+            "Сейбрз мощнее в последних 10 матчах (6-3-1 против 5-5-0)",
+        "PHI on back-to-back": "Флайерз играют второй день подряд",
+        "TBL better special teams (PP 22.1% / PK 81.3%)":
+            "спецбригады — Лайтнинг сильнее (большинство 22,1%, меньшинство 81,3%)",
+        "WSH goaltending edge (team Sv% 0.912 vs 0.890)":
+            "надежность вратарей — Кэпиталз лучше",
+        "CHI injury flag (manual)": "травмы: Блэкхокс",
+        "TOR out of playoff race": "Мейпл Лифс вне гонки плей-офф",
+        "FLA fading from playoff race": "Пантерз теряет шансы на плей-офф",
+        "CAR playoff spot locked": "Харрикейнз уже обеспечил плей-офф",
+        "MIN first game after a 8-day break": "Уайлд после паузы 8 дней",
+        "home ice WSH": "домашний лёд: Кэпиталз",
+        "5v5 xG": "моменты при 5 на 5",
+        "B2B": "второй день подряд",
+    }
+    for src, expected in samples.items():
+        assert fmt.why_ru(src) == expected
+        assert "5v5" not in fmt.why_ru(src)
+        assert "stronger" not in fmt.why_ru(src)
+        assert "hotter" not in fmt.why_ru(src)
+
+
+def test_watch_line_dedupes_and_skips_english():
+    game = {
+        "why": [
+            "WSH stronger 5v5 xG",
+            "CHI stronger 5v5 xG",
+            "unknown English leftover",
+            "PHI on back-to-back",
+        ]
+    }
+    line = fmt.watch_line(game)
+    assert line == (
+        "моменты при 5 на 5 — Кэпиталз сильнее; Блэкхокс сильнее"
+    )
+    skipped = {"why": ["unknown English leftover", "PHI on back-to-back"]}
+    assert fmt.watch_line(skipped) == "Флайерз играют второй день подряд"
+    assert fmt.watch_line({"why": ["5v5 xG", "5v5 xG", "B2B"]}) == (
+        "моменты при 5 на 5; второй день подряд"
+    )
+    assert "unknown" not in line
+    assert "unknown" not in fmt.watch_line(skipped)
+
 
 
 def test_empty_slate_formats_blank():
@@ -171,6 +269,36 @@ def test_main_empty_slate_exits_zero_without_send(tmp_path, capsys, monkeypatch)
     )
     assert code == 0
     assert fmt.SKIP_POST in capsys.readouterr().out
+
+
+def test_main_evening_skips_without_top6(tmp_path, capsys, monkeypatch):
+    path = _write_json(tmp_path, [VAN_EDM])
+    posted: list = []
+    monkeypatch.setattr(pub, "send_telegram", lambda *_a, **_k: posted.append(1) or True)
+    code = pub.main(
+        ["evening", "--date", "2026-03-31", "--from-json", str(path), "--post"],
+    )
+    assert code == 0
+    assert posted == []
+    assert fmt.SKIP_POST in capsys.readouterr().out
+
+
+def test_main_preseason_prints_mark(tmp_path, capsys):
+    path = _write_json(tmp_path, [WSH_PHI])
+    code = pub.main(
+        [
+            "evening",
+            "--date",
+            "2026-09-22",
+            "--from-json",
+            str(path),
+            "--preseason",
+        ],
+    )
+    assert code == 0
+    out = capsys.readouterr().out
+    assert out.startswith(fmt.PRESEASON_MARK)
+    assert "PHI @ WSH" in out
 
 
 def test_main_post_uses_channel_chat_id(tmp_path, monkeypatch):

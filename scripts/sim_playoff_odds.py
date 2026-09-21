@@ -3,13 +3,21 @@
 Same method as the CH-14 cards (WSH 49% / MIN 78% / TBL 79%):
 
   python scripts/sim_playoff_odds.py
+  python scripts/sim_playoff_odds.py --offseason   # + поправка на межсезонье (offseason_2026.py)
+  python scripts/sim_playoff_odds.py --offseason --age-k 1.0   # + возраст состава (backtest_age.py)
 
 Writes data/sims/playoff_odds_2026_27.csv (all 32 teams) plus games + meta.
-Regulation wins only (2 points, no OTL). No summer 2026 roster changes.
+Regulation wins only (2 points, no OTL). Base run: no summer 2026 roster changes.
+`--offseason` reads data/offseason_2026/adjustments.csv (dsv, dga_pg, dxg_pp) and writes
+*_offseason.* files next to the base ones; `--age-k K` adds K п.п. xG% per year of team age
+below the league mean (data/sims/team_ages_2025.csv) and appends `_age` to the file names.
+The base files are left untouched.
 """
 
 from __future__ import annotations
 
+import argparse
+import csv
 import json
 import sys
 from collections import defaultdict
@@ -35,7 +43,38 @@ PRIOR_ASOF = date(2026, 4, 17)
 N_SIMS = 10_000
 RNG = 42
 OUT_DIR = DATA_DIR / "sims"
+ADJUSTMENTS = DATA_DIR / "offseason_2026" / "adjustments.csv"
+TEAM_AGES = OUT_DIR / "team_ages_2025.csv"  # из backtest_age.py
 TOP6 = ("WSH", "MIN", "TBL", "TOR", "CHI", "PIT")
+
+
+def apply_age(priors: dict[str, dict], k: float) -> dict[str, float]:
+    """Что-если: xg5v5 += k/100 · (средний возраст лиги − возраст команды), k — п.п. за год."""
+    applied: dict[str, float] = {}
+    with TEAM_AGES.open(encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            team = row["team"]
+            if team in priors:
+                shift = -k / 100 * float(row["age_rel"])
+                priors[team]["xg5v5"] += shift
+                applied[team] = round(100 * shift, 3)
+    return applied
+
+
+def apply_offseason(priors: dict[str, dict]) -> dict[str, dict]:
+    """Сдвиг прайоров по data/offseason_2026/adjustments.csv; возвращает применённые сдвиги."""
+    applied: dict[str, dict] = {}
+    with ADJUSTMENTS.open(encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            team = row["team"]
+            if team not in priors:
+                continue
+            dsv, dga, dxg = float(row["dsv"]), float(row["dga_pg"]), float(row["dxg_pp"])
+            priors[team]["sv"] += dsv
+            priors[team]["ga_pg"] += dga
+            priors[team]["xg5v5"] += dxg / 100
+            applied[team] = {"dsv": dsv, "dga_pg": dga, "dxg_pp": dxg, "tandem": row["tandem"]}
+    return applied
 
 
 def team_meta() -> dict[str, dict]:
@@ -185,11 +224,26 @@ def playoff_mask(
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--offseason", action="store_true",
+                        help="применить data/offseason_2026/adjustments.csv к прайорам")
+    parser.add_argument("--age-k", type=float, default=0.0,
+                        help="что-если: поправка на возраст, п.п. xG% за год (backtest_age.py); "
+                             "пишет *_age файлы")
+    args = parser.parse_args()
+    suffix = ("_offseason" if args.offseason else "") + ("_age" if args.age_k else "")
+
     meta = team_meta()
     teams = sorted(meta)
     print(f"teams {len(teams)}", flush=True)
     priors = build_priors()
     print("priors", len(priors) - 1, flush=True)
+    applied = apply_offseason(priors) if args.offseason else {}
+    if args.offseason:
+        print(f"offseason adjustments applied: {len(applied)} teams", flush=True)
+    age_applied = apply_age(priors, args.age_k) if args.age_k else {}
+    if args.age_k:
+        print(f"age adjustment k={args.age_k}: {len(age_applied)} teams", flush=True)
     games = load_schedule(teams)
     print(f"games {len(games)}", flush=True)
     attach_p_home(games, priors)
@@ -214,9 +268,9 @@ def main() -> int:
     exp_wins = wins.mean(axis=0)
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    team_path = OUT_DIR / "playoff_odds_2026_27.csv"
-    games_path = OUT_DIR / "playoff_odds_2026_27_games.csv"
-    meta_path = OUT_DIR / "playoff_odds_2026_27.meta.json"
+    team_path = OUT_DIR / f"playoff_odds_2026_27{suffix}.csv"
+    games_path = OUT_DIR / f"playoff_odds_2026_27{suffix}_games.csv"
+    meta_path = OUT_DIR / f"playoff_odds_2026_27{suffix}.meta.json"
 
     rows = sorted(
         zip(teams, odds, exp_pts, exp_wins, strict=True),
@@ -252,7 +306,13 @@ def main() -> int:
             "TeamState from 2025-26 season priors; moneyline via nhl_predict.predict; "
             "each game independent Bernoulli(p_home); 2 pts for a win, 0 for a loss "
             "(no OT/SO). Playoffs: top 3 per division + 2 wild cards per conference; "
-            "tie-break points then wins. Summer 2026 roster moves not applied."
+            "tie-break points then wins. "
+            + (
+                "Summer 2026 roster moves applied via data/offseason_2026/adjustments.csv "
+                "(goalie tandem sv/ga shift + role-based 5v5 xG% shift, see offseason_2026.py)."
+                if args.offseason
+                else "Summer 2026 roster moves not applied."
+            )
         ),
         "top6_playoff_pct": {
             team: round(float(odds[teams.index(team)]), 6)
@@ -260,15 +320,20 @@ def main() -> int:
             if team in teams
         },
         "outputs": {
-            "teams": "data/sims/playoff_odds_2026_27.csv",
-            "games": "data/sims/playoff_odds_2026_27_games.csv",
+            "teams": f"data/sims/playoff_odds_2026_27{suffix}.csv",
+            "games": f"data/sims/playoff_odds_2026_27{suffix}_games.csv",
         },
     }
+    if args.offseason:
+        snapshot["offseason_adjustments"] = applied
+    if args.age_k:
+        snapshot["age_adjustment"] = {"k_pp_per_year": args.age_k, "xg5v5_shift_pp": age_applied}
     meta_path.write_text(
         json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
 
-    print("\nPlayoff odds 2026-27 (10k sims, 2025-26 ratings)")
+    label = (" + offseason" if args.offseason else "") + (f" + age k={args.age_k}" if args.age_k else "")
+    print(f"\nPlayoff odds 2026-27 (10k sims, 2025-26 ratings{label})")
     for team, odd, pts, _w_exp in rows:
         star = " *" if team in TOP6 else ""
         print(f"  {team:3} {100 * odd:5.1f}%  ~{pts:.1f} pts  {meta[team]['div']}{star}")
