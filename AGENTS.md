@@ -58,6 +58,10 @@ python scripts/backtest.py
 python scripts/nhl_api_cli.py --date 2026-03-31
 python scripts/nhl_etl_cli.py init
 python scripts/pipeline_daily.py   # INF-1: ETL heartbeat (без модели и канала)
+python scripts/pipeline_channel.py morning --skip-etl   # BOT-3 dry-run
+python scripts/pipeline_channel.py evening --post       # BOT-3 вечер в канал
+python scripts/sync_public_tracking.py                # TRK-1: preds → data/tracking/Публичный трекинг.csv
+python scripts/sync_public_tracking.py --push         # + Google Sheet (webhook или service account)
 python scripts/publish_channel.py evening --date 2026-03-31 --from-json slate.json  # BOT-1 dry-run
 python scripts/log_predictions.py --date 2026-03-31  # BOT-2: лог data/preds/
 python scripts/waitlist_server.py   # http://127.0.0.1:8080/

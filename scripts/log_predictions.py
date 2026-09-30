@@ -52,6 +52,17 @@ def main(argv: list[str] | None = None) -> int:
     n = len(payload.get("games") or [])
     day = pred_log.json_path(slate_date, data_dir=data_dir)
     print(f"[log] {n} games -> {day}")
+    try:
+        import public_tracking as trk
+
+        report = trk.sync_tracking(data_dir=data_dir)
+        print(
+            f"[tracking] {report.rows} rows -> {report.path.name} "
+            f"({report.pending} pending)",
+            file=sys.stderr,
+        )
+    except Exception as exc:
+        print(f"[tracking] sync skipped: {exc}", file=sys.stderr)
     return 0
 
 

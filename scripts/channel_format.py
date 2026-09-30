@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from html import escape
 from typing import Any
 
 TOP6 = ("WSH", "MIN", "TBL", "TOR", "CHI", "PIT")
@@ -43,6 +44,42 @@ TEAM_RU = {
     "VGK": "Голден Найтс",
     "WPG": "Джетс",
     "WSH": "Кэпиталз",
+}
+
+# Город в именительном и винительном: «Торонто принимает Монреаль».
+TEAM_CITY = {
+    "ANA": ("Анахайм", "Анахайм"),
+    "BOS": ("Бостон", "Бостон"),
+    "BUF": ("Баффало", "Баффало"),
+    "CAR": ("Каролина", "Каролину"),
+    "CBJ": ("Коламбус", "Коламбус"),
+    "CGY": ("Калгари", "Калгари"),
+    "CHI": ("Чикаго", "Чикаго"),
+    "COL": ("Колорадо", "Колорадо"),
+    "DAL": ("Даллас", "Даллас"),
+    "DET": ("Детройт", "Детройт"),
+    "EDM": ("Эдмонтон", "Эдмонтон"),
+    "FLA": ("Флорида", "Флориду"),
+    "LAK": ("Лос-Анджелес", "Лос-Анджелес"),
+    "MIN": ("Миннесота", "Миннесоту"),
+    "MTL": ("Монреаль", "Монреаль"),
+    "NJD": ("Нью-Джерси", "Нью-Джерси"),
+    "NSH": ("Нэшвилл", "Нэшвилл"),
+    "NYI": ("Нью-Йорк Айлендерс", "Нью-Йорк Айлендерс"),
+    "NYR": ("Нью-Йорк Рейнджерс", "Нью-Йорк Рейнджерс"),
+    "OTT": ("Оттава", "Оттаву"),
+    "PHI": ("Филадельфия", "Филадельфию"),
+    "PIT": ("Питтсбург", "Питтсбург"),
+    "SEA": ("Сиэтл", "Сиэтл"),
+    "SJS": ("Сан-Хосе", "Сан-Хосе"),
+    "STL": ("Сент-Луис", "Сент-Луис"),
+    "TBL": ("Тампа", "Тампу"),
+    "TOR": ("Торонто", "Торонто"),
+    "UTA": ("Юта", "Юту"),
+    "VAN": ("Ванкувер", "Ванкувер"),
+    "VGK": ("Вегас", "Вегас"),
+    "WPG": ("Виннипег", "Виннипег"),
+    "WSH": ("Вашингтон", "Вашингтон"),
 }
 
 SKIP_POST = "нет матчей топ-6 — пост не отправляем"
@@ -212,6 +249,14 @@ def _meaning_line(name: str, won: bool, deserved: bool | None) -> str:
     return f"Для {name} это значит: очков не взяли, одна ночь — не приговор."
 
 
+def _city_nom(abbrev: str) -> str:
+    return TEAM_CITY.get(abbrev, (team_ru(abbrev), team_ru(abbrev)))[0]
+
+
+def _b(text: str) -> str:
+    return f"<b>{escape(text)}</b>"
+
+
 def _model_p_hero(game: dict[str, Any], hero: str) -> float | None:
     p_home = game.get("p_home")
     if p_home is None:
@@ -229,11 +274,18 @@ def format_morning(games: list[dict[str, Any]]) -> str:
     footer_bits: list[str] = []
     for game in rows:
         hero = hero_abbrev(game)
-        opp = game["away"] if hero == game["home"] else game["home"]
         hero_score, opp_score = _scores(game, hero)
         won = hero_score > opp_score
-        name = team_ru(hero)
-        headline = f"{name.upper()} {hero_score}:{opp_score} {team_ru(opp)}{_outcome_suffix(game)}"
+        home_score = int(game["home_score"])
+        away_score = int(game["away_score"])
+        home_name = _city_nom(game["home"])
+        away_name = _city_nom(game["away"])
+        home_label = _b(home_name) if hero == game["home"] else escape(home_name)
+        away_label = _b(away_name) if hero == game["away"] else escape(away_name)
+        headline = (
+            f"⚡ {home_label} {home_score}:{away_score} {away_label}"
+            f"{_outcome_suffix(game)} ⚡"
+        )
         board = "победа" if won else "поражение"
         moments, has_xg = _moments_line(hero, game, won)
         used_xg = used_xg or has_xg
@@ -246,8 +298,8 @@ def format_morning(games: list[dict[str, Any]]) -> str:
                 deserved = "играли лучше, чем счёт на табло" in moments
         body = (
             f"{headline}\n\n"
-            f"Счёт на табло: {board}. {moments}\n\n"
-            f"{_meaning_line(name, won, deserved)}"
+            f"🚨 Счёт на табло: {_b(board)}. {escape(moments)}\n\n"
+            f"💡 {escape(_meaning_line(team_ru(hero), won, deserved))} 💡"
         )
         blocks.append(body)
         p_hero = _model_p_hero(game, hero)
@@ -259,7 +311,10 @@ def format_morning(games: list[dict[str, Any]]) -> str:
     if used_xg:
         footer_parts.append("xG: MoneyPuck")
     footer = "\n".join(footer_parts)
-    return "\n\n".join(blocks) + f"\n\n{FOOTER_MARK}\n{footer}"
+    tail = f"\n\n{FOOTER_MARK}"
+    if footer:
+        tail += f"\n{footer}"
+    return "\n\n".join(blocks) + tail
 
 
 def _has_cyrillic(text: str) -> bool:
@@ -375,21 +430,46 @@ def _p_home_away(game: dict[str, Any]) -> tuple[float, float] | None:
     return p_home_f, p_away_f
 
 
+def _favorite_abbrev(game: dict[str, Any]) -> str | None:
+    pair = _p_home_away(game)
+    if pair is None:
+        return None
+    p_home, p_away = pair
+    if p_home > p_away:
+        return game["home"]
+    if p_away > p_home:
+        return game["away"]
+    return None
+
+
+def _city(abbrev: str, *, guest: bool, favorite: str | None) -> str:
+    nom, acc = TEAM_CITY.get(abbrev, (team_ru(abbrev), team_ru(abbrev)))
+    name = acc if guest else nom
+    return name.upper() if abbrev == favorite else name
+
+
 def format_evening(games: list[dict[str, Any]]) -> str:
     rows = filter_top6(games)
     if not rows:
         return ""
     blocks: list[str] = []
     for game in rows:
-        line = f"Сегодня ночью: {game['away']} @ {game['home']}"
-        watch = f"На что смотреть: {watch_line(game)}."
+        favorite = _favorite_abbrev(game)
+        home = game["home"]
+        away = game["away"]
+        line = (
+            f"⚡ Сегодня ночью {_city(home, guest=False, favorite=favorite)} "
+            f"принимает {_city(away, guest=True, favorite=favorite)}. ⚡"
+        )
+        watch = f"🍿 На что смотреть 🍿: {watch_line(game)}."
         pair = _p_home_away(game)
         chunk = f"{line}\n\n{watch}"
         if pair is not None:
             p_home, p_away = pair
             chunk += (
-                f"\nОриентир модели: {game['home']} {fmt_pct(p_home)} / "
-                f"{game['away']} {fmt_pct(p_away)}."
+                f"\n💡 Ориентир модели на победу: "
+                f"{_city(home, guest=False, favorite=favorite)} {fmt_pct(p_home)} / "
+                f"{_city(away, guest=False, favorite=favorite)} {fmt_pct(p_away)}. 💡"
             )
         blocks.append(chunk)
     return "\n\n".join(blocks) + "\n\n⚠️ Прогноз модели, а не гарантия результата. Все попадания и ошибки фиксируются публично"

@@ -27,6 +27,7 @@ import sys
 import zipfile
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from pathlib import Path
 
 import pandas as pd
 import requests
@@ -72,20 +73,28 @@ TOTAL_W_SEASON = 0.7      # season vs last-15 blend for scoring rates
 TOTAL_W_GOALS = 0.65      # goals-based vs xG-based blend for the total
 
 UA = {"User-Agent": "Mozilla/5.0 (NHL Analytics App v0.1)"}
+MP_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    ),
+    "Accept": "text/csv,text/plain,*/*",
+    "Referer": "https://moneypuck.com/data.htm",
+}
 
-def load_moneypuck_season(season: int, refresh: bool = False) -> pd.DataFrame:
-    """Game-by-game team data for one season (cached locally after first download)."""
-    DATA_DIR.mkdir(exist_ok=True)
-    cache = DATA_DIR / f"mp_team_games_{season}.csv"
-    if cache.exists() and not refresh:
-        df = pd.read_csv(cache)
-        if "gameId" in df.columns:
-            return df
-        print("[data] cache is from an older version, re-downloading", file=sys.stderr)
+
+def _read_mp_team_cache(cache: Path) -> pd.DataFrame:
+    df = pd.read_csv(cache)
+    if "gameId" not in df.columns:
+        raise ValueError("cache missing gameId")
+    return df
+
+
+def _download_mp_team_games(season: int) -> pd.DataFrame:
     print(f"[data] downloading MoneyPuck game-by-game data (season {season}) ...",
           file=sys.stderr)
     chunks = []
-    with requests.get(MP_GBG_URL, headers=UA, timeout=600, stream=True) as r:
+    with requests.get(MP_GBG_URL, headers=MP_HEADERS, timeout=600, stream=True) as r:
         r.raise_for_status()
         r.raw.decode_content = True  # server sends gzip
         for chunk in pd.read_csv(r.raw, usecols=MP_USECOLS, chunksize=200_000):
@@ -94,22 +103,87 @@ def load_moneypuck_season(season: int, refresh: bool = False) -> pd.DataFrame:
                          & (chunk["playoffGame"] == 0)]
             if len(part):
                 chunks.append(part)
+    if not chunks:
+        print(
+            f"[data] MoneyPuck has no regular-season games for {season} yet",
+            file=sys.stderr,
+        )
+        return pd.DataFrame(columns=MP_USECOLS)
     df = pd.concat(chunks, ignore_index=True)
     df["team"] = df["team"].replace(MP_CODE_FIX)
+    return df
+
+
+def load_moneypuck_season(season: int, refresh: bool = False) -> pd.DataFrame:
+    """Game-by-game team data for one season (cached locally after first download)."""
+    DATA_DIR.mkdir(exist_ok=True)
+    cache = DATA_DIR / f"mp_team_games_{season}.csv"
+    if cache.exists() and not refresh:
+        try:
+            return _read_mp_team_cache(cache)
+        except ValueError:
+            print("[data] cache is from an older version, re-downloading", file=sys.stderr)
+    try:
+        df = _download_mp_team_games(season)
+    except requests.RequestException as exc:
+        if cache.exists():
+            print(
+                f"[data] MoneyPuck download failed ({exc}); using cached {cache.name}",
+                file=sys.stderr,
+            )
+            return _read_mp_team_cache(cache)
+        print(
+            f"[data] MoneyPuck download failed ({exc}) and no cache at {cache.name}; "
+            "current-season xG will fall back to the prior season",
+            file=sys.stderr,
+        )
+        return pd.DataFrame(columns=MP_USECOLS)
+    if df.empty:
+        print(
+            f"[data] season {season} has no games yet; not caching "
+            "(xG comes from the prior season until MoneyPuck publishes rows)",
+            file=sys.stderr,
+        )
+        return df
     df.to_csv(cache, index=False)
     print(f"[data] cached {len(df)} rows -> {cache}", file=sys.stderr)
     return df
+
+
+EN_COLUMNS = ["gameId", "team", "opposingTeam", "gameDate", "en_for", "en_against"]
+
+
+def _empty_en_frame() -> pd.DataFrame:
+    return pd.DataFrame(columns=EN_COLUMNS)
 
 
 def load_en_goals(season: int, mp: pd.DataFrame, refresh: bool = False) -> pd.DataFrame:
     """Empty-net goals per (gameId, team) with gameDate, from MoneyPuck shot data."""
     DATA_DIR.mkdir(exist_ok=True)
     cache = DATA_DIR / f"en_goals_{season}.csv"
+    if mp.empty:
+        print(
+            f"[data] no MoneyPuck team games for season {season}; skip EN download",
+            file=sys.stderr,
+        )
+        return _empty_en_frame()
     if cache.exists() and not refresh:
         return pd.read_csv(cache)
     print(f"[data] downloading MoneyPuck shot data (season {season}) ...", file=sys.stderr)
-    r = requests.get(MP_SHOTS_URL.format(season=season), headers=UA, timeout=600)
-    r.raise_for_status()
+    try:
+        r = requests.get(MP_SHOTS_URL.format(season=season), headers=MP_HEADERS, timeout=600)
+        r.raise_for_status()
+    except requests.RequestException as exc:
+        if cache.exists():
+            print(
+                f"[data] MoneyPuck shots download failed ({exc}); using cached {cache.name}",
+                file=sys.stderr,
+            )
+            return pd.read_csv(cache)
+        raise RuntimeError(
+            f"MoneyPuck shots download failed ({exc}) and no cache at {cache}. "
+            f"Copy en_goals_{season}.csv to data/ on the server."
+        ) from exc
     zf = zipfile.ZipFile(io.BytesIO(r.content))
     with zf.open(zf.namelist()[0]) as f:
         shots = pd.read_csv(f, usecols=["game_id", "homeTeamCode", "awayTeamCode",
@@ -516,7 +590,16 @@ def load_context(
         _ensure_db_snapshot(slate_date)
     standings = get_standings(asof, slate_date=slate_date, use_db=use_db)
     summary = get_team_summary_asof(slate_date, standings, use_db=use_db) if standings else {}
-    mp = load_moneypuck_season(season, refresh=refresh)
+    season_started = not standings or any((row.get("gp") or 0) > 0 for row in standings.values())
+    if season_started:
+        mp = load_moneypuck_season(season, refresh=refresh)
+    else:
+        print(
+            f"[data] no regular-season games before {slate_date}; "
+            "skip MoneyPuck current-season download (xG from prior season)",
+            file=sys.stderr,
+        )
+        mp = pd.DataFrame(columns=MP_USECOLS)
     en = load_en_goals(season, mp, refresh=refresh)
     priors = get_priors(season - 1, refresh=False)
     goalies, injuries = _load_goalie_injury_ctx(

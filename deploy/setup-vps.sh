@@ -47,9 +47,18 @@ chmod 640 "$APP_DIR/.env"
 install -m 644 "$APP_DIR/deploy/hockeynumbers-waitlist.service" /etc/systemd/system/hockeynumbers-waitlist.service
 install -m 644 "$APP_DIR/deploy/hockeynumbers-pipeline.service" /etc/systemd/system/hockeynumbers-pipeline.service
 install -m 644 "$APP_DIR/deploy/hockeynumbers-pipeline.timer" /etc/systemd/system/hockeynumbers-pipeline.timer
+install -m 644 "$APP_DIR/deploy/hockeynumbers-channel-morning.service" /etc/systemd/system/hockeynumbers-channel-morning.service
+install -m 644 "$APP_DIR/deploy/hockeynumbers-channel-morning.timer" /etc/systemd/system/hockeynumbers-channel-morning.timer
+install -m 644 "$APP_DIR/deploy/hockeynumbers-channel-evening.service" /etc/systemd/system/hockeynumbers-channel-evening.service
+install -m 644 "$APP_DIR/deploy/hockeynumbers-channel-evening.timer" /etc/systemd/system/hockeynumbers-channel-evening.timer
+install -m 644 "$APP_DIR/deploy/hockeynumbers-lineups.service" /etc/systemd/system/hockeynumbers-lineups.service
+install -m 644 "$APP_DIR/deploy/hockeynumbers-lineups.timer" /etc/systemd/system/hockeynumbers-lineups.timer
 systemctl daemon-reload
 systemctl enable --now hockeynumbers-waitlist.service
 systemctl enable --now hockeynumbers-pipeline.timer
+echo "BOT-3 channel timers installed but not started. After dry-run:"
+echo "  systemctl enable --now hockeynumbers-channel-morning.timer hockeynumbers-channel-evening.timer"
+echo "  systemctl enable --now hockeynumbers-lineups.timer"
 
 install -m 644 "$APP_DIR/deploy/nginx-hockeynumbers.app.conf" /etc/nginx/sites-available/hockeynumbers.app
 ln -sfn /etc/nginx/sites-available/hockeynumbers.app /etc/nginx/sites-enabled/hockeynumbers.app

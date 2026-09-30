@@ -112,9 +112,9 @@ def test_evening_reads_log_without_predict(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(pub.pred_log, "predict_slate", boom)
     games = pub.resolve_games("evening", DAY, from_json=None, predict=False, data_dir=tmp_path)
     text = fmt.format_evening(games)
-    assert "PHI @ WSH" in text
+    assert "ВАШИНГТОН принимает Филадельфию" in text
     assert "VAN" not in text
-    assert "WSH 54%" in text
+    assert "ВАШИНГТОН 54%" in text
 
 
 def test_log_predictions_cli_writes_full_slate(tmp_path: Path):
@@ -126,4 +126,4 @@ def test_log_predictions_cli_writes_full_slate(tmp_path: Path):
     assert homes == {"WSH", "EDM"}
     evening = fmt.format_evening(fmt.filter_top6(payload["games"]))
     assert "VAN" not in evening
-    assert "PHI @ WSH" in evening
+    assert "ВАШИНГТОН принимает Филадельфию" in evening

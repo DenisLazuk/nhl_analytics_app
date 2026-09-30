@@ -1,0 +1,10 @@
+[Unit]
+Description=Morning channel post at 13:00 Moscow (BOT-3)
+
+[Timer]
+OnCalendar=*-*-* 13:00:00 Europe/Moscow
+Persistent=true
+Unit=hockeynumbers-channel-morning.service
+
+[Install]
+WantedBy=timers.target

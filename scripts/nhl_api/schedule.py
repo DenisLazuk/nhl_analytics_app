@@ -25,15 +25,30 @@ def _parse_game(g: dict) -> dict:
     }
 
 
-def get_schedule(slate_date: date, *, game_type: int = 2) -> list[dict]:
-    """Regular-season games on the NHL calendar date (api-web scoreboard)."""
-    d = get_json(f"{API_WEB}/score/{slate_date.isoformat()}")
+_SETTLED = frozenset({"OFF", "FINAL", "OFFICIAL"})
+
+
+def _scheduled(payload: dict, game_type: int) -> list[dict]:
     games = []
-    for g in d.get("games", []):
-        if g.get("gameType", 2) != game_type:
+    for raw in payload.get("games", []):
+        if raw.get("gameType", 2) != game_type:
             continue
-        games.append(_parse_game(g))
+        games.append(_parse_game(raw))
     return games
+
+
+def get_schedule(slate_date: date, *, game_type: int = 2) -> list[dict]:
+    """Regular-season games on the NHL calendar date (api-web scoreboard).
+
+    A cached board that still has an unfinished game is fetched again. Final
+    days stay in the file cache.
+    """
+    url = f"{API_WEB}/score/{slate_date.isoformat()}"
+    games = _scheduled(get_json(url), game_type)
+    pending = [game for game in games if str(game.get("state") or "").upper() not in _SETTLED]
+    if not pending:
+        return games
+    return _scheduled(get_json(url, use_cache=False), game_type)
 
 
 def get_slate(slate_date: date) -> list[dict]:

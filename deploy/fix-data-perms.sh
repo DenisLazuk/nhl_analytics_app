@@ -12,7 +12,7 @@ fi
 APP_DIR="${APP_DIR:-/opt/hockeynumbers}"
 DATA_DIR="$APP_DIR/data"
 
-mkdir -p "$DATA_DIR/waitlist" "$DATA_DIR/backups" "$DATA_DIR/api_cache"
+mkdir -p "$DATA_DIR/waitlist" "$DATA_DIR/backups" "$DATA_DIR/api_cache" "$DATA_DIR/lineups"
 chown -R www-data:www-data "$DATA_DIR"
 chmod 750 "$DATA_DIR/waitlist"
 chmod u+rwX "$DATA_DIR" "$DATA_DIR/backups" "$DATA_DIR/api_cache"

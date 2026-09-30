@@ -239,6 +239,22 @@ def _sync_boxscore(conn, game_id: int) -> None:
             )
 
 
+def refresh_game_results(slate_date: date, *, path: Path | None = None) -> int:
+    """Upsert one slate's scoreboard into SQLite. No-op when the database is absent."""
+    from .db import db_exists
+
+    if not db_exists(path):
+        return 0
+    games = get_schedule(slate_date)
+    with connect(path) as conn:
+        for game in games:
+            _upsert_team(conn, game["home"])
+            _upsert_team(conn, game["away"])
+            _upsert_game(conn, slate_date, game)
+        conn.commit()
+    return len(games)
+
+
 def sync_date(slate_date: date, *, path: Path | None = None) -> dict[str, int]:
     """Fetch one slate from NHL API and upsert into the database."""
     init_schema(path)

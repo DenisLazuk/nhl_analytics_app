@@ -1,0 +1,13 @@
+[Unit]
+Description=Hockey Numbers morning channel post (BOT-3)
+After=network-online.target hockeynumbers-pipeline.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/hockeynumbers
+EnvironmentFile=-/opt/hockeynumbers/.env
+ExecStartPre=+/usr/bin/bash /opt/hockeynumbers/deploy/fix-data-perms.sh
+ExecStart=/opt/hockeynumbers/.venv/bin/python /opt/hockeynumbers/scripts/pipeline_channel.py morning --skip-etl --post

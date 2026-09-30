@@ -1,6 +1,6 @@
 """BOT-1: format a top-6 morning/evening post and optionally send it to Telegram.
 
-Default is dry-run (stdout). Does not start cron (BOT-3). Prediction log is BOT-2
+Default is dry-run (stdout). Cron chain: `pipeline_channel.py` (BOT-3). Prediction log is BOT-2
 (`pred_log` / `log_predictions.py`). Do not post archive recaps as today's morning.
 """
 
@@ -191,6 +191,7 @@ def send_telegram(
     token: str | None = None,
     chat_id: str | None = None,
     post: Poster | None = None,
+    parse_mode: str | None = None,
 ) -> bool:
     token = token if token is not None else os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = chat_id if chat_id is not None else os.environ.get("TELEGRAM_CHANNEL", "").strip()
@@ -200,7 +201,10 @@ def send_telegram(
     poster = post or requests.post
     url = f"https://api.telegram.org/bot{token}/sendMessage"
     for chunk in fmt.split_telegram(text):
-        resp = poster(url, json={"chat_id": chat_id, "text": chunk}, timeout=30)
+        payload: dict[str, Any] = {"chat_id": chat_id, "text": chunk}
+        if parse_mode:
+            payload["parse_mode"] = parse_mode
+        resp = poster(url, json=payload, timeout=30)
         resp.raise_for_status()
     return True
 

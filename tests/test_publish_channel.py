@@ -73,8 +73,9 @@ def test_morning_one_post_anchors_first():
         "state": "OFF",
     }
     text = fmt.format_morning([tbl, MIN_COL, WSH_PHI, VAN_EDM])
-    assert text.count("Счёт на табло:") == 3
-    assert text.index("КЭПИТАЛЗ") < text.index("УАЙЛД") < text.index("ЛАЙТНИНГ")
+    assert text.count("🚨 Счёт на табло:") == 3
+    assert text.index("<b>Вашингтон</b>") < text.index("<b>Миннесота</b>") < text.index("<b>Тампа</b>")
+    assert "⚡ Колорадо 3:1 <b>Миннесота</b> ⚡" in text
     assert "VAN" not in text
     assert "EDM" not in text
 
@@ -102,11 +103,11 @@ def test_morning_lead_has_score_no_percent_no_prognoz():
     assert "VAN" not in text
     assert "EDM" not in text
     lead = fmt.morning_lead(text)
-    assert "КЭПИТАЛЗ 4:3" in lead
+    assert "⚡ <b>Вашингтон</b> 4:3 Филадельфия (ОТ) ⚡" in lead
     assert "%" not in lead
     assert "прогноз" not in lead.lower()
     assert "54%" in text
-    assert text.index("КЭПИТАЛЗ") < text.index("54%")
+    assert text.index("Вашингтон") < text.index("54%")
     assert text.rfind("—") < text.rfind("%")
     assert "MoneyPuck" in text
     assert "Не финансовый совет" not in text
@@ -122,7 +123,8 @@ def test_morning_uses_xG_verdict_and_ot_suffix():
 def test_morning_loss_better_xG():
     text = fmt.format_morning([MIN_COL])
     lead = fmt.morning_lead(text)
-    assert "поражение" in lead
+    assert "<b>поражение</b>" in lead
+    assert "Для Уайлд это значит, что табло обмануло" in text
     assert "%" not in lead
     assert "играли лучше, чем счёт на табло" in text
     assert "табло обмануло" in text
@@ -131,9 +133,11 @@ def test_morning_loss_better_xG():
 def test_evening_keeps_percent_and_disclaimer():
     text = fmt.format_evening([WSH_PHI, VAN_EDM])
     assert "VAN" not in text
-    assert "Сегодня ночью: PHI @ WSH" in text
-    assert "WSH 54%" in text
-    assert "PHI 46%" in text
+    assert "⚡ Сегодня ночью ВАШИНГТОН принимает Филадельфию. ⚡" in text
+    assert "🍿 На что смотреть 🍿:" in text
+    assert "💡 Ориентир модели на победу:" in text
+    assert "ВАШИНГТОН 54%" in text
+    assert "Филадельфия 46%" in text
     assert "моменты при 5 на 5 — Кэпиталз сильнее" in text
     assert "Флайерз играют второй день подряд" in text
     assert "форма 5v5" not in text
@@ -142,10 +146,20 @@ def test_evening_keeps_percent_and_disclaimer():
     assert "не гарантия результата" in text
 
 
+def test_evening_caps_mark_favorite_not_top6():
+    text = fmt.format_evening([MIN_COL])
+    assert "Сегодня ночью КОЛОРАДО принимает Миннесоту." in text
+    assert "КОЛОРАДО 61%" in text
+    assert "Миннесота 39%" in text
+    assert "МИННЕСОТА" not in text
+
+
 def test_evening_without_model_still_posts_watch_line():
     game = {"home": "TBL", "away": "CHI"}
     text = fmt.format_evening([game])
-    assert "CHI @ TBL" in text
+    assert "Сегодня ночью Тампа принимает Чикаго." in text
+    assert "ТАМПА" not in text
+    assert "ЧИКАГО" not in text
     assert fmt.WATCH_DEFAULT in text
     assert "%" not in text
     assert "не гарантия результата" in text
@@ -256,7 +270,7 @@ def test_main_dry_run_prints_evening_and_skips_http(tmp_path, capsys, monkeypatc
     )
     assert code == 0
     out = capsys.readouterr().out
-    assert "PHI @ WSH" in out
+    assert "ВАШИНГТОН принимает Филадельфию" in out
     assert "VAN" not in out
     assert posted == []
 
@@ -298,7 +312,7 @@ def test_main_preseason_prints_mark(tmp_path, capsys):
     assert code == 0
     out = capsys.readouterr().out
     assert out.startswith(fmt.PRESEASON_MARK)
-    assert "PHI @ WSH" in out
+    assert "ВАШИНГТОН принимает Филадельфию" in out
 
 
 def test_main_post_uses_channel_chat_id(tmp_path, monkeypatch):
@@ -322,7 +336,7 @@ def test_main_post_uses_channel_chat_id(tmp_path, monkeypatch):
     assert code == 0
     assert seen["url"] == "https://api.telegram.org/bottest-token/sendMessage"
     assert seen["json"]["chat_id"] == "@hockey_v_cifrah"
-    assert "PHI @ WSH" in seen["json"]["text"]
+    assert "ВАШИНГТОН принимает Филадельфию" in seen["json"]["text"]
 
 
 def test_main_post_to_alert(tmp_path, monkeypatch):

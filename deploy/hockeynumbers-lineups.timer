@@ -1,0 +1,12 @@
+[Unit]
+Description=Lineup posts every 15 min, 18:00-06:45 Moscow
+
+[Timer]
+OnCalendar=*-*-* 18..23:00/15:00 Europe/Moscow
+OnCalendar=*-*-* 00..06:00/15:00 Europe/Moscow
+AccuracySec=30s
+Persistent=true
+Unit=hockeynumbers-lineups.service
+
+[Install]
+WantedBy=timers.target

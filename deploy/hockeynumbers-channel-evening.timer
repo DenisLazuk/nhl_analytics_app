@@ -1,0 +1,10 @@
+[Unit]
+Description=Evening channel post at 18:00 Moscow (BOT-3)
+
+[Timer]
+OnCalendar=*-*-* 18:00:00 Europe/Moscow
+Persistent=true
+Unit=hockeynumbers-channel-evening.service
+
+[Install]
+WantedBy=timers.target

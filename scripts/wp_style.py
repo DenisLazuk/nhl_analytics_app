@@ -126,6 +126,9 @@ def finish_figure(
     bottom: float = 0.14,
     subtitle_y: float = 0.82,
     subtitle_size: float = 11,
+    subtitle_weight: str = "normal",
+    subtitle_color: str | None = None,
+    subtitle_wrap: int = 78,
     note_width: int = 92,
 ) -> None:
     fig.patch.set_facecolor(WP_PAPER)
@@ -144,9 +147,9 @@ def finish_figure(
         fig.text(
             0.07,
             subtitle_y,
-            textwrap.fill(subtitle, width=78),
-            fontproperties=_sans_prop(subtitle_size),
-            color=WP_MUTED,
+            textwrap.fill(subtitle, width=subtitle_wrap),
+            fontproperties=_sans_prop(subtitle_size, subtitle_weight),
+            color=subtitle_color or WP_MUTED,
             ha="left",
             va="top",
             linespacing=1.35,
