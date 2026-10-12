@@ -34,6 +34,85 @@ def test_season_label():
     assert trk.season_label(date(2026, 10, 1)) == "2026-2027"
 
 
+def test_live_tie_stays_pending():
+    pred = {
+        "date": "2026-10-06",
+        "home": "LAK",
+        "away": "FLA",
+        "p_home": "0.54",
+        "p_away": "0.46",
+        "confidence": "medium",
+        "lean": "LAK",
+        "top6": "0",
+    }
+
+    def still_tied(_d, _h, _a):
+        return {"home_score": 1, "away_score": 1, "state": "LIVE"}
+
+    row = trk.build_tracking_row(pred, existing=None, get_result=still_tied)
+    assert row["факт"] == ""
+    assert row["hit_miss"] == "ожидание"
+
+
+def test_away_win_is_a_miss_for_the_home_pick():
+    pred = {
+        "date": "2026-10-06",
+        "home": "LAK",
+        "away": "FLA",
+        "p_home": "0.54",
+        "p_away": "0.46",
+        "confidence": "medium",
+        "lean": "LAK",
+        "top6": "0",
+    }
+
+    def final(_d, _h, _a):
+        return {"home_score": 1, "away_score": 2, "state": "OFF"}
+
+    row = trk.build_tracking_row(pred, existing=None, get_result=final)
+    assert row["факт"] == "1–2"
+    assert row["hit_miss"] == "нет"
+
+
+def test_result_from_db_replaces_a_live_tie(tmp_path: Path, monkeypatch):
+    from nhl_store.db import init_schema
+
+    db = tmp_path / "nhl.db"
+    init_schema(db)
+    import sqlite3
+
+    with sqlite3.connect(db) as conn:
+        conn.execute("INSERT INTO teams (abbrev) VALUES ('LAK'), ('FLA')")
+        conn.execute(
+            """
+            INSERT INTO games (
+                game_id, game_date, home_abbrev, away_abbrev, home_score, away_score, state
+            ) VALUES (2026020052, '2026-10-06', 'LAK', 'FLA', 1, 1, 'LIVE')
+            """
+        )
+
+    def final_board(_slate):
+        return [
+            {
+                "game_id": 2026020052,
+                "season": 20262027,
+                "game_type": 2,
+                "home": "LAK",
+                "away": "FLA",
+                "home_score": 1,
+                "away_score": 2,
+                "state": "OFF",
+                "outcome": "REG",
+                "start_time_utc": "2026-10-07T02:00:00Z",
+                "venue": "Crypto.com Arena",
+            }
+        ]
+
+    monkeypatch.setattr("nhl_store.loaders.get_schedule", final_board)
+    outcome = trk.result_from_db(date(2026, 10, 6), "LAK", "FLA", db_path=db)
+    assert outcome == {"home_score": 1, "away_score": 2, "state": "OFF"}
+
+
 def test_result_hit_miss():
     fact, hit = trk.result_labels("WSH", "PHI", 4, 3, "WSH")
     assert fact == "4–3"

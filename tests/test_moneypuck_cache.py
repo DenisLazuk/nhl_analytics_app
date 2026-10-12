@@ -53,6 +53,34 @@ def test_load_moneypuck_empty_season_is_not_cached(tmp_path, monkeypatch):
     assert not (tmp_path / "mp_team_games_2026.csv").exists()
 
 
+def test_download_uses_team_files_when_bulk_is_blocked(monkeypatch):
+    csv = (
+        "team,opposingTeam,home_or_away,gameDate,gameId,situation,position,"
+        "xGoalsFor,xGoalsAgainst,scoreVenueAdjustedxGoalsFor,scoreVenueAdjustedxGoalsAgainst,"
+        "goalsFor,goalsAgainst,shotsOnGoalFor,shotsOnGoalAgainst\n"
+        "MIN,NSH,A,20261001,2026020012,5on5,Team Level,2.082,0.913,2.2,0.9,2,1,20,13\n"
+        "MIN,NSH,A,20261001,2026020012,4on5,Team Level,0.1,0.5,0.1,0.5,0,1,2,5\n"
+    )
+
+    def fake_get(url, **_kwargs):
+        response = MagicMock()
+        if "all_teams.csv" in url:
+            raise requests.HTTPError("403 Client Error")
+        response.status_code = 200
+        response.text = csv
+        response.raise_for_status.return_value = None
+        return response
+
+    monkeypatch.setattr(np.requests, "get", fake_get)
+    monkeypatch.setattr(np, "MP_TEAMS", ("MIN",))
+    df = np._download_mp_team_games(2026)
+    assert list(df["team"]) == ["MIN"]
+    assert list(df["situation"]) == ["5on5"]
+    assert int(df.iloc[0]["season"]) == 2026
+    assert int(df.iloc[0]["playoffGame"]) == 0
+    assert set(df.columns) == set(np.MP_USECOLS)
+
+
 def test_load_en_goals_skips_download_when_season_empty(tmp_path, monkeypatch):
     monkeypatch.setattr(np, "DATA_DIR", tmp_path)
 

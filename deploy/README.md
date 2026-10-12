@@ -4,7 +4,7 @@
 
 INF-1 (ETL): раз в день NHL API → `data/nhl.db`, при ошибке — личка в Telegram (таймер **07:00** МСК).
 
-BOT-3 (канал): `scripts/pipeline_channel.py` — утро **13:00** МСК (разбор вчерашнего слайта NHL, к этому часу MoneyPuck уже отдаёт xG ночи), вечер **18:00** МСК (лог модели + анонс). С **29.09** сдвинуто с 19:00: почти все матчи стартуют позже, исключение — Чикаго в Дюссельдорфе **20.12** в 16:00 МСК. ETL утром не дублируем (`--skip-etl`), опираемся на INF-1.
+BOT-3 (канал): `scripts/pipeline_channel.py` — вечер **18:00** МСК (лог модели + анонс). Утренний разбор ночи снят **02.10** (таймер 15:00 выключен, `--post` утром не шлёт). С **29.09** вечер сдвинут с 19:00: почти все матчи стартуют позже, исключение — Чикаго в Дюссельдорфе **20.12** в 16:00 МСК.
 
 ## Что лежит на сервере
 
@@ -53,7 +53,7 @@ bash "/c/Users/denis/Software/NHL Analytics App/deploy/publish-web.sh"
 
 После выкладки фавиконки: Яндекс Вебмастер → **Переобход страниц** для `https://hockeynumbers.app/`. Ошибка «робот не смог загрузить фавиконку» снимется после обхода, не сразу.
 
-Подробнее про Bing — `web/README.md`, раздел «Discovered but not crawled».
+Подробнее про Bing — `web/README.md`, раздел «Bing». DIS-6c закрыт **12.10**: Index зелёный.
 
 Права: таймер и waitlist пишут как `www-data`. Если `nhl.db` или `data/api_cache/` создали от **root**, утром будет `attempt to write a readonly database` или `Permission denied` на `.json`. Починить и дальше не запускать ETL от root:
 
@@ -137,7 +137,7 @@ ssh root@104.238.27.218 'cd /opt/hockeynumbers && sudo -u www-data /opt/hockeynu
 
 ```bash
 scp "/c/Users/denis/Software/NHL Analytics App/deploy/hockeynumbers-channel-morning.service" "/c/Users/denis/Software/NHL Analytics App/deploy/hockeynumbers-channel-morning.timer" "/c/Users/denis/Software/NHL Analytics App/deploy/hockeynumbers-channel-evening.service" "/c/Users/denis/Software/NHL Analytics App/deploy/hockeynumbers-channel-evening.timer" root@104.238.27.218:/opt/hockeynumbers/deploy/
-ssh root@104.238.27.218 'for f in /opt/hockeynumbers/deploy/hockeynumbers-channel-*.{service,timer}; do install -m 644 "$f" /etc/systemd/system/; done; systemctl daemon-reload; systemctl enable --now hockeynumbers-channel-morning.timer hockeynumbers-channel-evening.timer'
+ssh root@104.238.27.218 'for f in /opt/hockeynumbers/deploy/hockeynumbers-channel-*.{service,timer}; do install -m 644 "$f" /etc/systemd/system/; done; systemctl daemon-reload; systemctl disable --now hockeynumbers-channel-morning.timer; systemctl enable --now hockeynumbers-channel-evening.timer'
 ```
 
 Статус:
@@ -152,15 +152,13 @@ journalctl -u hockeynumbers-channel-evening.service -n 30 --no-pager
 
 ## Составы топ-6
 
-Отдельный таймер, не вечерний анонс. Каждые 15 минут с 18:00 до 06:45 МСК: `scripts/lineup_channel.py --post --to channel`. Матчи с разрывом больше двух часов — разные сообщения. Повтор не шлёт уже записанные в `data/lineups/sent-YYYY-MM-DD.json` (эта папка на сервере, с ПК её не копировать). Дата табло — нью-йоркская, чтобы после полуночи МСК поздний матч не пропал.
+С **11.10.2026** в канал не постим. Уже вышедшие сообщения не удалять. Таймер на сервере выключить, иначе ночью он снова отправит составы старым скриптом:
 
 ```bash
-scp "/c/Users/denis/Software/NHL Analytics App/scripts/lineup_channel.py" "/c/Users/denis/Software/NHL Analytics App/scripts/publish_channel.py" "/c/Users/denis/Software/NHL Analytics App/scripts/channel_format.py" root@104.238.27.218:/opt/hockeynumbers/scripts/
-scp "/c/Users/denis/Software/NHL Analytics App/deploy/hockeynumbers-lineups.service" "/c/Users/denis/Software/NHL Analytics App/deploy/hockeynumbers-lineups.timer" "/c/Users/denis/Software/NHL Analytics App/deploy/fix-data-perms.sh" root@104.238.27.218:/opt/hockeynumbers/deploy/
-ssh root@104.238.27.218 'sed -i "s/\r$//" /opt/hockeynumbers/deploy/fix-data-perms.sh /opt/hockeynumbers/deploy/hockeynumbers-lineups.service /opt/hockeynumbers/deploy/hockeynumbers-lineups.timer; install -m 644 /opt/hockeynumbers/deploy/hockeynumbers-lineups.service /opt/hockeynumbers/deploy/hockeynumbers-lineups.timer /etc/systemd/system/; systemctl daemon-reload; systemctl enable --now hockeynumbers-lineups.timer; systemctl list-timers hockeynumbers-lineups.timer --no-pager'
+ssh root@104.238.27.218 'systemctl disable --now hockeynumbers-lineups.timer; systemctl list-timers hockeynumbers-lineups.timer --no-pager'
 ```
 
-Журнал: `journalctl -u hockeynumbers-lineups.service -n 40 --no-pager`. Нет звеньев — код 0 и строка «превью NHL.com ещё без звеньев».
+`scripts/lineup_channel.py --post` тоже ничего не шлёт. Без `--post` скрипт по-прежнему печатает текст локально.
 
 **MoneyPuck на VPS:** с дата-центра часто приходит `403` на прямую загрузку CSV. Один раз скопируй кэш с ПК (не весь `data/`, только MP):
 

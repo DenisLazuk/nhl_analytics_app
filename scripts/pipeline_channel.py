@@ -1,6 +1,6 @@
 """BOT-3: cron chain ETL → model log → publisher → Telegram channel.
 
-Morning (13:00 MSK): optional ETL refresh, MoneyPuck xG, then morning recap for yesterday's NHL slate.
+Morning recap is off since 02.10: `--post` does not send.
 Evening (MSK): prediction log (BOT-2), then evening preview from that log.
 
 Default is dry-run (stdout). Pass --post to send to TELEGRAM_CHANNEL.
@@ -21,6 +21,7 @@ if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
 import channel_format as fmt
+import evening_card
 import log_predictions
 import pred_log
 import public_tracking as trk
@@ -156,14 +157,19 @@ def run_evening(
         predict=False,
         data_dir=data_dir,
     )
-    text = pub.format_post("evening", games, preseason=False)
-    if not text:
+    if not games:
         print(fmt.SKIP_POST)
         return 0
-    print(text)
+    caption = evening_card.evening_caption(len(games))
+    photo = evening_card.render_evening_card(
+        games,
+        data_dir / "channel" / f"evening-{slate_date.isoformat()}.png",
+    )
+    print(caption)
+    print(photo)
     if not post:
         return 0
-    if not pub.send_telegram(text):
+    if not pub.send_telegram_photo(photo, caption):
         return 1
     print("[channel] evening sent -> channel", file=sys.stderr)
     return 0
@@ -200,6 +206,9 @@ def main(argv: list[str] | None = None) -> int:
         raw = (args.date or os.environ.get("PIPELINE_DATE", "")).strip()
         slate_date = date.fromisoformat(raw) if raw else default_slate_date(slot, now)
         data_dir = PROJECT_DIR / "data"
+        if slot == "morning" and args.post:
+            print("утренний разбор снят с расписания — в канал не отправляем")
+            return 0
         if slot == "morning":
             code = run_morning(
                 slate_date,

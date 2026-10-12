@@ -86,9 +86,19 @@ def test_run_morning_refreshes_scores_when_etl_is_skipped(monkeypatch, tmp_path)
     assert pulled == [date(2026, 9, 29)]
 
 
+def test_morning_post_does_not_send(monkeypatch, tmp_path, capsys):
+    def boom(*_a, **_k):
+        raise AssertionError("morning --post must not build or send a recap")
+
+    monkeypatch.setattr(pc, "run_morning", boom)
+    code = pc.main(["morning", "--post", "--date", "2026-10-01"])
+    assert code == 0
+    assert "снят с расписания" in capsys.readouterr().out
+
+
 def test_run_evening_logs_then_publish(monkeypatch, tmp_path):
     logged: list[date] = []
-    posted: list[str] = []
+    posted: list[tuple[object, str]] = []
 
     monkeypatch.setattr(
         pc.log_predictions,
@@ -98,19 +108,22 @@ def test_run_evening_logs_then_publish(monkeypatch, tmp_path):
     monkeypatch.setattr(
         pc.pub,
         "resolve_games",
-        lambda *_a, **_k: [{"home": "MIN", "away": "COL"}],
+        lambda *_a, **_k: [{"home": "MIN", "away": "COL", "p_home": 0.57}],
     )
+    monkeypatch.setattr(pc.evening_card, "render_evening_card", lambda games, path: path)
     monkeypatch.setattr(
         pc.pub,
-        "format_post",
-        lambda *_a, **_k: "вечер",
+        "send_telegram_photo",
+        lambda path, caption, **_k: posted.append((path, caption)) or True,
     )
-    monkeypatch.setattr(pc.pub, "send_telegram", lambda text: posted.append(text) or True)
 
     code = pc.run_evening(date(2026, 3, 31), data_dir=tmp_path, post=True)
     assert code == 0
     assert logged == [date(2026, 3, 31)]
-    assert posted == ["вечер"]
+    assert len(posted) == 1
+    assert "матч" in posted[0][1]
+    assert "не гарантия результата" in posted[0][1]
+    assert "<pre>" not in posted[0][1]
 
 
 def test_run_evening_uses_existing_log_when_refresh_fails(monkeypatch, tmp_path):
@@ -129,8 +142,8 @@ def test_run_evening_uses_existing_log_when_refresh_fails(monkeypatch, tmp_path)
         "resolve_games",
         lambda *_a, **_k: [{"home": "WSH", "away": "PHI"}],
     )
-    monkeypatch.setattr(pc.pub, "format_post", lambda *_a, **_k: "вечер")
-    monkeypatch.setattr(pc.pub, "send_telegram", lambda *_a, **_k: True)
+    monkeypatch.setattr(pc.evening_card, "render_evening_card", lambda games, path: path)
+    monkeypatch.setattr(pc.pub, "send_telegram_photo", lambda *_a, **_k: True)
 
     code = pc.run_evening(date(2026, 3, 31), data_dir=tmp_path, post=True)
     assert code == 0

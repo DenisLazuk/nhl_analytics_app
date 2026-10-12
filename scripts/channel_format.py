@@ -271,7 +271,6 @@ def format_morning(games: list[dict[str, Any]]) -> str:
         return ""
     blocks: list[str] = []
     used_xg = False
-    footer_bits: list[str] = []
     for game in rows:
         hero = hero_abbrev(game)
         hero_score, opp_score = _scores(game, hero)
@@ -302,19 +301,10 @@ def format_morning(games: list[dict[str, Any]]) -> str:
             f"💡 {escape(_meaning_line(team_ru(hero), won, deserved))} 💡"
         )
         blocks.append(body)
-        p_hero = _model_p_hero(game, hero)
-        if p_hero is not None:
-            footer_bits.append(f"{hero} ~{fmt_pct(p_hero)}")
-    footer_parts: list[str] = []
-    if footer_bits:
-        footer_parts.append("Модель до матча (не лид): " + "; ".join(footer_bits) + ".")
-    if used_xg:
-        footer_parts.append("xG: MoneyPuck")
-    footer = "\n".join(footer_parts)
-    tail = f"\n\n{FOOTER_MARK}"
-    if footer:
-        tail += f"\n{footer}"
-    return "\n\n".join(blocks) + tail
+    body = "\n\n".join(blocks)
+    if not used_xg:
+        return body
+    return body + f"\n\n{FOOTER_MARK}\nxG: MoneyPuck"
 
 
 def _has_cyrillic(text: str) -> bool:
@@ -341,8 +331,8 @@ def _translate_why_en(raw: str) -> str:
     if m:
         team, left, right = team_ru(m[1]), _ru_pct(m[2]), _ru_pct(m[3])
         return (
-            f"моменты при 5 на 5 — {team} лучше за последние 10 "
-            f"({left} против {right})"
+            f"доля моментов при 5 на 5 за последние 10 — {team} {left}, "
+            f"соперник {right}"
         )
     m = _RE_SPECIAL.match(raw)
     if m:
@@ -401,23 +391,97 @@ def why_ru(item: str) -> str:
     return _translate_why_en(raw)
 
 
-def watch_line(game: dict[str, Any]) -> str:
+_RE_ROW_SEASON = re.compile(
+    r"^моменты при 5 на 5 — (.+) сильнее \((.+) против (.+) за сезон\)$"
+)
+_RE_ROW_L10 = re.compile(
+    r"^доля моментов при 5 на 5 за последние 10 — "
+    r"(.+?) (\d+,\d+%), соперник (\d+,\d+%)$"
+)
+_RE_ROW_GDIFF = re.compile(
+    r"^.+ лучше по разнице шайб \((.+) забитых / (.+) пропущенных за матч\)$"
+)
+_RE_ROW_HOME = re.compile(r"^домашний лёд: (.+)$")
+_RE_ROW_XG_SHORT = re.compile(r"^моменты при 5 на 5 — (.+) сильнее$")
+_ROW_RANK = {
+    "5 на 5, сезон": 0,
+    "5 на 5": 1,
+    "разница шайб": 2,
+    "5 на 5, последние 10": 3,
+    "домашний лёд": 4,
+}
+
+
+def _watch_parts(game: dict[str, Any]) -> list[str]:
     parts: list[str] = []
     seen: set[str] = set()
+    xg_part = ""
     for item in game.get("why") or []:
         ru = why_ru(str(item))
         if not ru or ru in seen:
             continue
         seen.add(ru)
+        if "моменты при 5 на 5" in ru and not xg_part:
+            xg_part = ru
         parts.append(ru)
-        if len(parts) == 2:
-            break
+    if xg_part and xg_part not in parts[:3]:
+        parts = [xg_part] + [item for item in parts if item != xg_part]
+    return parts[:3]
+
+
+def _factor_row(text: str) -> tuple[str, str]:
+    matched = _RE_ROW_SEASON.match(text)
+    if matched:
+        team, left, right = matched.groups()
+        return "5 на 5, сезон", f"{team} {left}, соперник {right}"
+    matched = _RE_ROW_L10.match(text)
+    if matched:
+        team, left, right = matched.groups()
+        return "5 на 5, последние 10", f"{team} {left}, соперник {right}"
+    matched = _RE_ROW_GDIFF.match(text)
+    if matched:
+        scored, allowed = matched.groups()
+        return "разница шайб", f"{scored} забитых / {allowed} пропущенных"
+    matched = _RE_ROW_HOME.match(text)
+    if matched:
+        return "домашний лёд", matched.group(1)
+    matched = _RE_ROW_XG_SHORT.match(text)
+    if matched:
+        return "5 на 5", f"{matched.group(1)} сильнее"
+    if " — " in text:
+        label, value = text.split(" — ", 1)
+        return label, value
+    if ": " in text:
+        label, value = text.split(": ", 1)
+        return label, value
+    return text, ""
+
+
+def _order_rows(rows: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    ranked = sorted(
+        enumerate(rows),
+        key=lambda item: (_ROW_RANK.get(item[1][0], 10 + item[0]), item[0]),
+    )
+    return [row for _, row in ranked]
+
+
+def watch_line(game: dict[str, Any]) -> str:
+    parts = _watch_parts(game)
     if not parts:
         return WATCH_DEFAULT
-    prefix = "моменты при 5 на 5 — "
-    if len(parts) == 2 and parts[0].startswith(prefix) and parts[1].startswith(prefix):
-        parts[1] = parts[1][len(prefix) :]
     return "; ".join(parts)
+
+
+def watch_table(game: dict[str, Any]) -> str:
+    parts = _watch_parts(game)
+    if not parts:
+        return escape(WATCH_DEFAULT)
+    rows = _order_rows([_factor_row(part) for part in parts])
+    # «5 на 5, последние 10» задаёт ширину, даже если этой строки в матче нет.
+    width = max(22, *(len(label) + 2 for label, _ in rows))
+    lines = ["показатель".ljust(width) + "цифры"]
+    lines.extend(label.ljust(width) + value for label, value in rows)
+    return "<pre>" + escape("\n".join(lines)) + "</pre>"
 
 
 def _p_home_away(game: dict[str, Any]) -> tuple[float, float] | None:
@@ -430,22 +494,12 @@ def _p_home_away(game: dict[str, Any]) -> tuple[float, float] | None:
     return p_home_f, p_away_f
 
 
-def _favorite_abbrev(game: dict[str, Any]) -> str | None:
-    pair = _p_home_away(game)
-    if pair is None:
-        return None
-    p_home, p_away = pair
-    if p_home > p_away:
-        return game["home"]
-    if p_away > p_home:
-        return game["away"]
-    return None
-
-
-def _city(abbrev: str, *, guest: bool, favorite: str | None) -> str:
+def _city_html(abbrev: str, *, guest: bool = False) -> str:
     nom, acc = TEAM_CITY.get(abbrev, (team_ru(abbrev), team_ru(abbrev)))
     name = acc if guest else nom
-    return name.upper() if abbrev == favorite else name
+    if abbrev in TOP6:
+        return _b(name)
+    return escape(name)
 
 
 def format_evening(games: list[dict[str, Any]]) -> str:
@@ -454,22 +508,21 @@ def format_evening(games: list[dict[str, Any]]) -> str:
         return ""
     blocks: list[str] = []
     for game in rows:
-        favorite = _favorite_abbrev(game)
         home = game["home"]
         away = game["away"]
         line = (
-            f"⚡ Сегодня ночью {_city(home, guest=False, favorite=favorite)} "
-            f"принимает {_city(away, guest=True, favorite=favorite)}. ⚡"
+            f"⚡ Сегодня ночью {_city_html(home)} "
+            f"принимает {_city_html(away, guest=True)}. ⚡"
         )
-        watch = f"🍿 На что смотреть 🍿: {watch_line(game)}."
+        watch = "🍿 " + _b("На что смотреть") + " 🍿\n" + watch_table(game)
         pair = _p_home_away(game)
         chunk = f"{line}\n\n{watch}"
         if pair is not None:
             p_home, p_away = pair
             chunk += (
-                f"\n💡 Ориентир модели на победу: "
-                f"{_city(home, guest=False, favorite=favorite)} {fmt_pct(p_home)} / "
-                f"{_city(away, guest=False, favorite=favorite)} {fmt_pct(p_away)}. 💡"
+                f"\n💡 {_b('Ориентир модели на победу:')} "
+                f"{_city_html(home)} {fmt_pct(p_home)} / "
+                f"{_city_html(away)} {fmt_pct(p_away)}. 💡"
             )
         blocks.append(chunk)
     return "\n\n".join(blocks) + "\n\n⚠️ Прогноз модели, а не гарантия результата. Все попадания и ошибки фиксируются публично"

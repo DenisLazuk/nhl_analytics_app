@@ -37,16 +37,31 @@ def _scheduled(payload: dict, game_type: int) -> list[dict]:
     return games
 
 
+def _board_is_stale(games: list[dict]) -> bool:
+    """Кэш табло устарел, если матч ещё идёт или «финал» записан вничью.
+
+    Регулярка НХЛ не заканчивается равным счётом. Такой снимок — середина матча.
+    """
+    for game in games:
+        state = str(game.get("state") or "").upper()
+        if state not in _SETTLED:
+            return True
+        home_score = game.get("home_score")
+        away_score = game.get("away_score")
+        if home_score is not None and away_score is not None and home_score == away_score:
+            return True
+    return False
+
+
 def get_schedule(slate_date: date, *, game_type: int = 2) -> list[dict]:
     """Regular-season games on the NHL calendar date (api-web scoreboard).
 
-    A cached board that still has an unfinished game is fetched again. Final
-    days stay in the file cache.
+    A cached board that still has an unfinished game, or a settled tie, is
+    fetched again. Final days stay in the file cache.
     """
     url = f"{API_WEB}/score/{slate_date.isoformat()}"
     games = _scheduled(get_json(url), game_type)
-    pending = [game for game in games if str(game.get("state") or "").upper() not in _SETTLED]
-    if not pending:
+    if not _board_is_stale(games):
         return games
     return _scheduled(get_json(url, use_cache=False), game_type)
 
@@ -63,3 +78,76 @@ def get_slate(slate_date: date) -> list[dict]:
 def teams_played_on(d: date) -> set[str]:
     games = get_schedule(d)
     return {g["home"] for g in games} | {g["away"] for g in games}
+
+
+def nhl_season_id(season: int) -> int:
+    return season * 10000 + season + 1
+
+
+def _game_day(raw: dict) -> date | None:
+    value = str(raw.get("gameDate") or "")[:10]
+    if len(value) != 10:
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def _club_results(abbrev: str, season: int) -> list[dict]:
+    payload = get_json(f"{API_WEB}/club-schedule-season/{abbrev}/{nhl_season_id(season)}")
+    rows: list[dict] = []
+    for raw in (payload or {}).get("games") or []:
+        if raw.get("gameType", 2) != 2:
+            continue
+        if str(raw.get("gameState") or "").upper() not in _SETTLED:
+            continue
+        day = _game_day(raw)
+        if day is None:
+            continue
+        home = (raw.get("homeTeam") or {}).get("abbrev")
+        away = (raw.get("awayTeam") or {}).get("abbrev")
+        home_score = (raw.get("homeTeam") or {}).get("score")
+        away_score = (raw.get("awayTeam") or {}).get("score")
+        if home is None or away is None or home_score is None or away_score is None:
+            continue
+        rows.append(
+            {
+                "game_id": raw.get("id") or 0,
+                "date": day,
+                "home": home,
+                "away": away,
+                "home_score": int(home_score),
+                "away_score": int(away_score),
+                "outcome": (raw.get("gameOutcome") or {}).get("lastPeriodType"),
+            }
+        )
+    return rows
+
+
+def rolling_form(abbrev: str, before: date, n: int = 10) -> tuple[str, float]:
+    """W-L-OTL and point% over the last n regular-season games, across seasons."""
+    season = before.year - 1 if before.month < 9 else before.year
+    collected: list[dict] = []
+    for year in (season, season - 1):
+        collected.extend(_club_results(abbrev, year))
+        done = [row for row in collected if row["date"] < before]
+        if len(done) >= n:
+            break
+    recent = sorted(
+        (row for row in collected if row["date"] < before),
+        key=lambda row: (row["date"], row["game_id"]),
+    )[-n:]
+    wins = losses = otl = 0
+    for row in recent:
+        team_score = row["home_score"] if row["home"] == abbrev else row["away_score"]
+        opp_score = row["away_score"] if row["home"] == abbrev else row["home_score"]
+        if team_score > opp_score:
+            wins += 1
+        elif str(row.get("outcome") or "").upper() in {"OT", "SO"}:
+            otl += 1
+        else:
+            losses += 1
+    games = wins + losses + otl
+    pts_pct = (2 * wins + otl) / (2 * games) if games else 0.5
+    return f"{wins}-{losses}-{otl}", pts_pct

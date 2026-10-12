@@ -106,9 +106,8 @@ def test_morning_lead_has_score_no_percent_no_prognoz():
     assert "⚡ <b>Вашингтон</b> 4:3 Филадельфия (ОТ) ⚡" in lead
     assert "%" not in lead
     assert "прогноз" not in lead.lower()
-    assert "54%" in text
-    assert text.index("Вашингтон") < text.index("54%")
-    assert text.rfind("—") < text.rfind("%")
+    assert "54%" not in text
+    assert "Модель до матча" not in text
     assert "MoneyPuck" in text
     assert "Не финансовый совет" not in text
 
@@ -133,12 +132,16 @@ def test_morning_loss_better_xG():
 def test_evening_keeps_percent_and_disclaimer():
     text = fmt.format_evening([WSH_PHI, VAN_EDM])
     assert "VAN" not in text
-    assert "⚡ Сегодня ночью ВАШИНГТОН принимает Филадельфию. ⚡" in text
-    assert "🍿 На что смотреть 🍿:" in text
-    assert "💡 Ориентир модели на победу:" in text
-    assert "ВАШИНГТОН 54%" in text
+    assert "⚡ Сегодня ночью <b>Вашингтон</b> принимает Филадельфию. ⚡" in text
+    assert "🍿 <b>На что смотреть</b> 🍿" in text
+    assert "<pre>" in text
+    assert "показатель" in text
+    assert "5 на 5" in text and "Кэпиталз сильнее" in text
+    assert "💡 <b>Ориентир модели на победу:</b>" in text
+    assert "<b>Вашингтон</b> 54%" in text
     assert "Филадельфия 46%" in text
-    assert "моменты при 5 на 5 — Кэпиталз сильнее" in text
+    assert "ВАШИНГТОН" not in text
+    assert "Кэпиталз сильнее" in text
     assert "Флайерз играют второй день подряд" in text
     assert "форма 5v5" not in text
     assert "stronger" not in text
@@ -146,18 +149,39 @@ def test_evening_keeps_percent_and_disclaimer():
     assert "не гарантия результата" in text
 
 
-def test_evening_caps_mark_favorite_not_top6():
+def test_evening_watch_table_names_the_metric():
+    game = {
+        "home": "UTA",
+        "away": "CHI",
+        "p_home": 0.62,
+        "why": [
+            "моменты при 5 на 5 — Мамонт сильнее (52,6% против 42,3% за сезон)",
+            "Мамонт лучше по разнице шайб (3,12 забитых / 2,78 пропущенных за матч)",
+            "доля моментов при 5 на 5 за последние 10 — Мамонт 52,3%, соперник 38,3%",
+        ],
+    }
+    text = fmt.format_evening([game])
+    assert (
+        "показатель            цифры\n"
+        "5 на 5, сезон         Мамонт 52,6%, соперник 42,3%\n"
+        "разница шайб          3,12 забитых / 2,78 пропущенных\n"
+        "5 на 5, последние 10  Мамонт 52,3%, соперник 38,3%"
+    ) in text
+
+
+def test_evening_bolds_top6_without_caps():
     text = fmt.format_evening([MIN_COL])
-    assert "Сегодня ночью КОЛОРАДО принимает Миннесоту." in text
-    assert "КОЛОРАДО 61%" in text
-    assert "Миннесота 39%" in text
+    assert "Сегодня ночью Колорадо принимает <b>Миннесоту</b>." in text
+    assert "Колорадо 61%" in text
+    assert "<b>Миннесота</b> 39%" in text
+    assert "КОЛОРАДО" not in text
     assert "МИННЕСОТА" not in text
 
 
 def test_evening_without_model_still_posts_watch_line():
     game = {"home": "TBL", "away": "CHI"}
     text = fmt.format_evening([game])
-    assert "Сегодня ночью Тампа принимает Чикаго." in text
+    assert "Сегодня ночью <b>Тампа</b> принимает <b>Чикаго</b>." in text
     assert "ТАМПА" not in text
     assert "ЧИКАГО" not in text
     assert fmt.WATCH_DEFAULT in text
@@ -188,7 +212,7 @@ def test_why_ru_model_factors_stay_russian():
             "моменты при 5 на 5 — Кэпиталз сильнее (51,2% против 48,8% за сезон)",
         "WSH stronger 5v5 xG": "моменты при 5 на 5 — Кэпиталз сильнее",
         "MIN better 5v5 xG trend last 10 (54.1% vs 47.0%)":
-            "моменты при 5 на 5 — Уайлд лучше за последние 10 (54,1% против 47,0%)",
+            "доля моментов при 5 на 5 за последние 10 — Уайлд 54,1%, соперник 47,0%",
         "WSH better EN-adjusted goal differential (2.97 GF / 2.73 GA per game)":
             "Кэпиталз лучше по разнице шайб (2,97 забитых / 2,73 пропущенных за матч)",
         "BUF hotter form (6-3-1 vs 5-5-0 last 10)":
@@ -225,7 +249,9 @@ def test_watch_line_dedupes_and_skips_english():
     }
     line = fmt.watch_line(game)
     assert line == (
-        "моменты при 5 на 5 — Кэпиталз сильнее; Блэкхокс сильнее"
+        "моменты при 5 на 5 — Кэпиталз сильнее; "
+        "моменты при 5 на 5 — Блэкхокс сильнее; "
+        "Флайерз играют второй день подряд"
     )
     skipped = {"why": ["unknown English leftover", "PHI on back-to-back"]}
     assert fmt.watch_line(skipped) == "Флайерз играют второй день подряд"
@@ -270,7 +296,9 @@ def test_main_dry_run_prints_evening_and_skips_http(tmp_path, capsys, monkeypatc
     )
     assert code == 0
     out = capsys.readouterr().out
-    assert "ВАШИНГТОН принимает Филадельфию" in out
+    assert "матч" in out
+    assert "не гарантия результата" in out
+    assert "<pre>" not in out
     assert "VAN" not in out
     assert posted == []
 
@@ -312,16 +340,17 @@ def test_main_preseason_prints_mark(tmp_path, capsys):
     assert code == 0
     out = capsys.readouterr().out
     assert out.startswith(fmt.PRESEASON_MARK)
-    assert "ВАШИНГТОН принимает Филадельфию" in out
+    assert "матч топ-6" in out
 
 
 def test_main_post_uses_channel_chat_id(tmp_path, monkeypatch):
     path = _write_json(tmp_path, [WSH_PHI])
     seen: dict = {}
 
-    def fake_post(url, json=None, timeout=30):
+    def fake_post(url, data=None, files=None, timeout=60):
         seen["url"] = url
-        seen["json"] = json
+        seen["data"] = data
+        seen["files"] = files
         resp = MagicMock()
         resp.raise_for_status = MagicMock()
         return resp
@@ -334,9 +363,10 @@ def test_main_post_uses_channel_chat_id(tmp_path, monkeypatch):
         ["evening", "--date", "2026-03-31", "--from-json", str(path), "--post"],
     )
     assert code == 0
-    assert seen["url"] == "https://api.telegram.org/bottest-token/sendMessage"
-    assert seen["json"]["chat_id"] == "@hockey_v_cifrah"
-    assert "ВАШИНГТОН принимает Филадельфию" in seen["json"]["text"]
+    assert seen["url"] == "https://api.telegram.org/bottest-token/sendPhoto"
+    assert seen["data"]["chat_id"] == "@hockey_v_cifrah"
+    assert "не гарантия результата" in seen["data"]["caption"]
+    assert "photo" in seen["files"]
 
 
 def test_main_post_to_alert(tmp_path, monkeypatch):

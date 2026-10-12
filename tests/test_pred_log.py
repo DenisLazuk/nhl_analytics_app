@@ -89,8 +89,8 @@ def test_morning_from_log_has_percent_only_after_footer(tmp_path: Path, monkeypa
     lead = fmt.morning_lead(text)
     assert "%" not in lead
     assert "прогноз" not in lead.lower()
-    assert "54%" in text
-    assert text.rfind("—") < text.rfind("%")
+    assert "54%" not in text
+    assert "Модель до матча" not in text
 
 
 def test_morning_without_log_has_no_model_percent(tmp_path: Path, monkeypatch):
@@ -112,9 +112,9 @@ def test_evening_reads_log_without_predict(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(pub.pred_log, "predict_slate", boom)
     games = pub.resolve_games("evening", DAY, from_json=None, predict=False, data_dir=tmp_path)
     text = fmt.format_evening(games)
-    assert "ВАШИНГТОН принимает Филадельфию" in text
+    assert "<b>Вашингтон</b> принимает Филадельфию" in text
     assert "VAN" not in text
-    assert "ВАШИНГТОН 54%" in text
+    assert "<b>Вашингтон</b> 54%" in text
 
 
 def test_log_predictions_cli_writes_full_slate(tmp_path: Path):
@@ -126,4 +126,4 @@ def test_log_predictions_cli_writes_full_slate(tmp_path: Path):
     assert homes == {"WSH", "EDM"}
     evening = fmt.format_evening(fmt.filter_top6(payload["games"]))
     assert "VAN" not in evening
-    assert "ВАШИНГТОН принимает Филадельфию" in evening
+    assert "<b>Вашингтон</b> принимает Филадельфию" in evening

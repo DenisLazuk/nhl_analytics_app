@@ -31,6 +31,8 @@ TRACKING_FIELDS = (
 
 GetResult = Callable[[date, str, str], dict[str, Any] | None]
 
+_SETTLED = frozenset({"OFF", "FINAL", "OFFICIAL"})
+
 
 @dataclass
 class SyncReport:
@@ -74,6 +76,19 @@ def _winner(home: str, away: str, home_score: int, away_score: int) -> str:
     if away_score > home_score:
         return away
     return ""
+
+
+def decisive_outcome(outcome: dict[str, Any] | None) -> bool:
+    """Итог можно закрывать только у сыгранного матча с разным счётом."""
+    if not outcome:
+        return False
+    if str(outcome.get("state") or "").upper() not in _SETTLED:
+        return False
+    home_score = outcome.get("home_score")
+    away_score = outcome.get("away_score")
+    if home_score is None or away_score is None:
+        return False
+    return int(home_score) != int(away_score)
 
 
 def result_labels(
@@ -123,19 +138,14 @@ def read_predictions(data_dir: Path) -> list[dict[str, str]]:
         return [dict(row) for row in reader if row.get("date")]
 
 
-def result_from_db(
+def _query_result(
     slate_date: date,
     home: str,
     away: str,
     *,
-    db_path: Path | None = None,
+    db_path: Path,
 ) -> dict[str, Any] | None:
-    from nhl_store.db import db_path as resolve_db
-
-    path = resolve_db(db_path)
-    if not path.is_file():
-        return None
-    with sqlite3.connect(path) as conn:
+    with sqlite3.connect(db_path) as conn:
         conn.row_factory = sqlite3.Row
         row = conn.execute(
             """
@@ -154,6 +164,27 @@ def result_from_db(
     }
 
 
+def result_from_db(
+    slate_date: date,
+    home: str,
+    away: str,
+    *,
+    db_path: Path | None = None,
+) -> dict[str, Any] | None:
+    from nhl_store.db import db_path as resolve_db
+    from nhl_store.loaders import refresh_game_results
+
+    path = resolve_db(db_path)
+    if not path.is_file():
+        return None
+    found = _query_result(slate_date, home, away, db_path=path)
+    if decisive_outcome(found):
+        return found
+    refresh_game_results(slate_date, path=path)
+    found = _query_result(slate_date, home, away, db_path=path)
+    return found if decisive_outcome(found) else None
+
+
 def build_tracking_row(
     pred: dict[str, str],
     *,
@@ -167,7 +198,7 @@ def build_tracking_row(
     p_away = float(pred["p_away"])
     outcome = get_result(slate_date, home, away)
     fact, hit = "", "ожидание"
-    if outcome and outcome.get("home_score") is not None and outcome.get("away_score") is not None:
+    if decisive_outcome(outcome):
         fact, hit = result_labels(
             home,
             away,

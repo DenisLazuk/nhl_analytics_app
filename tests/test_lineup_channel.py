@@ -53,6 +53,60 @@ Anthony Stolarz
 ***Injured:** Dakota Joshua (core)*
 """
 
+PHI_TBL = """
+## FLYERS (0-1-2) at LIGHTNING (1-1-0)
+
+**Flyers projected lineup**
+
+Travis Konecny -- Christian Dvorak -- Matvei Michkov
+
+Tyson Foerster -- Noah Cates -- Porter Martone
+
+Carl Grundstrom -- Trevor Zegras -- Owen Tippett
+
+Denver Barkey -- Sean Couturier -- Noel Acciari
+
+Cam York -- Travis Sanheim
+
+Simon Benoit  -- Jamie Drysdale
+
+Nick Seeler -- David Jiricek
+
+Dan Vladar
+
+Joseph Woll
+
+***Scratched:** Garrett Wilson, Alex Bump*
+
+***Injured:** Nikita Grebenkin (upper body), Rasmus Ristolainen (undisclosed)*
+
+**Lightning projected lineup**
+
+Gage Goncalves -- Brayden Point -- Nikita Kucherov
+
+Jake Guentzel -- Anthony Cirelli -- Brandon Hagel
+
+Ilya Mikheyev -- Zemgus Girgensons -- Pontus Holmberg
+
+Jeffrey Viel -- Conor Geekie
+
+J.J. Moser -- John Carlson
+
+Ryan McDonagh -- Erik Cernak
+
+Victor Hedman -- Charle-Edouard D'Astous
+
+Max Crozier
+
+Andrei Vasilevskiy
+
+Dennis Hildeby
+
+***Scratched:** Scott Sabourin, Jansen Harkins*
+
+***Injured:** Emil Lilleberg (undisclosed), Dominic James (hand), Yanni Gourde (hip)*
+"""
+
 
 def _game(away: str, home: str, hour_utc: int, minute: int = 0, game_id: int = 1) -> dict:
     start = datetime(2026, 9, 30, hour_utc, minute, tzinfo=UTC)
@@ -73,6 +127,103 @@ def test_parse_lineups_keeps_four_lines_three_pairs_two_goalies():
     assert found["MTL"].goalies == ("Jakub Dobes", "Samuel Montembeault")
     assert found["TOR"].forwards[0][1] == "Auston Matthews"
     assert "Florian Xhekaj" not in found["MTL"].goalies
+
+
+def test_short_fourth_line_and_extra_skater_still_parse():
+    found = lu.parse_lineups(PHI_TBL)
+    assert set(found) == {"PHI", "TBL"}
+    lightning = found["TBL"]
+    assert lightning.forwards[3] == ("Jeffrey Viel", "Conor Geekie")
+    assert lightning.defense[2] == ("Victor Hedman", "Charle-Edouard D'Astous")
+    assert lightning.goalies == ("Andrei Vasilevskiy", "Dennis Hildeby")
+    assert "Max Crozier" not in lightning.goalies
+    assert found["PHI"].goalies == ("Dan Vladar", "Joseph Woll")
+    assert all(len(line) == 3 for line in found["PHI"].forwards)
+
+    game = _game("PHI", "TBL", 23, game_id=7)
+    posts, waiting = lu.ready_posts([game], found)
+    assert waiting == []
+    assert len(posts) == 1
+    text = posts[0][1]
+    assert "4️⃣: Jeffrey Viel -- Conor Geekie" in text
+    assert "Max Crozier" not in text
+    assert "1️⃣: Andrei Vasilevskiy" in text
+    assert "2️⃣: Dennis Hildeby" in text
+
+
+MIN_TBL = """
+## **WILD (2-0-1) at LIGHTNING (2-1-0)**
+
+### **7 p.m. ET; Wild+, MINNHL, The Spot**
+
+**Wild projected lines**
+
+Kirill Kaprizov -- Danila Yurov -- Maxim Shabanov
+
+Blake Coleman -- Joel Eriksson Ek -- Matt Boldy
+
+Marcus Foligno -- Ryan Hartman -- Bobby Brink
+
+Yakov Trenin -- Michael McCarron -- Nico Sturm
+
+Quinn Hughes -- Jared Spurgeon
+
+Olli Maatta -- Jonas Brodin
+
+Daemon Hunt -- Zach Bogosian
+
+Jesper Wallstedt
+
+Calvin Pickard
+
+***Scratched:** David Spacek*
+
+***Injured:** Brock Faber (skull fracture), Filip Gustavsson (lower body), Nick Foligno (upper body)*
+
+**Lightning projected lines**
+
+Gage Goncalves -- Brayden Point -- Nikita Kucherov
+
+Jake Guentzel -- Anthony Cirelli -- Brandon Hagel
+
+Ilya Mikheyev -- Zemgus Girgensons -- Pontus Holmberg
+
+Jeffrey Viel --- Conor Geekie
+
+J.J. Moser -- John Carlson
+
+Ryan McDonagh -- Erik Cernak
+
+Victor Hedman -- Charle-Edouard D'Astous
+
+Max Crozier
+
+Dennis Hildeby
+
+Andrei Vasilevskiy
+
+***Scratched:** Scott Sabourin*
+
+***Injured:** Emil Lilleberg (undisclosed), Dominic James (hand), Yanni Gourde (hip)*
+
+**Status report**
+
+Hildeby will make his season debut.
+"""
+
+
+def test_projected_lines_header_and_triple_dash_still_parse():
+    found = lu.parse_lineups(MIN_TBL)
+    assert set(found) == {"MIN", "TBL"}
+    assert found["MIN"].forwards[0] == ("Kirill Kaprizov", "Danila Yurov", "Maxim Shabanov")
+    assert found["MIN"].goalies == ("Jesper Wallstedt", "Calvin Pickard")
+    lightning = found["TBL"]
+    assert lightning.forwards[3] == ("Jeffrey Viel", "Conor Geekie")
+    assert lightning.defense[0] == ("J.J. Moser", "John Carlson")
+    assert lightning.defense[2] == ("Victor Hedman", "Charle-Edouard D'Astous")
+    assert lightning.goalies == ("Dennis Hildeby", "Andrei Vasilevskiy")
+    assert "Max Crozier" not in lightning.goalies
+    assert "David Spacek" not in found["MIN"].goalies
 
 
 def test_incomplete_block_is_dropped():
@@ -99,6 +250,41 @@ def test_format_puts_away_team_then_home_in_one_post():
     assert "Scratched" not in text
 
 
+def test_russian_players_are_bold_caps():
+    lineups = lu.parse_lineups(MTL_TOR)
+    marked = {lu._player_key("Ivan Demidov"), lu._player_key("Kirill Marchenko")}
+    text = lu.format_game(_game("MTL", "TOR", 23, game_id=2), lineups, marked)
+    assert "2️⃣: Juraj Slafkovsky -- Alex Newhook -- <b>IVAN DEMIDOV</b>" in text
+    assert "1️⃣: <b>KIRILL MARCHENKO</b> -- Auston Matthews -- Jack Roslovic" in text
+    assert "Chris Kreider" in text
+    assert "<b>CHRIS KREIDER</b>" not in text
+
+
+def test_russian_keys_keep_only_rus_birth_country(monkeypatch):
+    def fake(url, use_cache=True):
+        assert "TOR/20262027" in url
+        return {
+            "forwards": [
+                {
+                    "birthCountry": "RUS",
+                    "firstName": {"default": "Kirill"},
+                    "lastName": {"default": "Marchenko"},
+                },
+                {
+                    "birthCountry": "CAN",
+                    "firstName": {"default": "Auston"},
+                    "lastName": {"default": "Matthews"},
+                },
+            ]
+        }
+
+    monkeypatch.setattr("nhl_api.client.get_json", fake)
+    monkeypatch.setattr(lu, "_roster_season", lambda today=None: "20262027")
+    found = lu.russian_keys({"TOR"})
+    assert lu._player_key("Kirill Marchenko") in found
+    assert lu._player_key("Auston Matthews") not in found
+
+
 def test_two_hour_gap_is_one_message_later_gap_splits():
     early = _game("PIT", "WSH", 0, game_id=10)
     mid = _game("MTL", "TOR", 2, game_id=11)
@@ -123,6 +309,15 @@ def test_slate_after_moscow_midnight_stays_on_the_nhl_night():
     evening = datetime(2026, 9, 29, 19, 44, tzinfo=ZoneInfo("Europe/Moscow"))
     assert lu.nhl_slate_date(late) == date(2026, 9, 29)
     assert lu.nhl_slate_date(evening) == date(2026, 9, 29)
+
+
+def test_post_flag_does_not_send(capsys, monkeypatch):
+    def fail_send(*_args, **_kwargs):
+        raise AssertionError("send")
+
+    monkeypatch.setattr(lu.pub, "send_telegram", fail_send)
+    assert lu.main(["--post", "--to", "channel"]) == 0
+    assert "составы сняты с расписания" in capsys.readouterr().out
 
 
 def test_same_window_waits_until_every_game_has_lines():

@@ -24,6 +24,7 @@ if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
 import channel_format as fmt
+import evening_card
 import pred_log
 
 Poster = Callable[..., Any]
@@ -185,6 +186,32 @@ def resolve_chat_id(target: str) -> str:
     return os.environ.get("TELEGRAM_CHANNEL", "").strip()
 
 
+def send_telegram_photo(
+    photo: Path,
+    caption: str,
+    *,
+    token: str | None = None,
+    chat_id: str | None = None,
+    post: Poster | None = None,
+) -> bool:
+    token = token if token is not None else os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = chat_id if chat_id is not None else os.environ.get("TELEGRAM_CHANNEL", "").strip()
+    if not token or not chat_id:
+        print("[publish] skip: TELEGRAM_BOT_TOKEN or chat id missing", file=sys.stderr)
+        return False
+    poster = post or requests.post
+    url = f"https://api.telegram.org/bot{token}/sendPhoto"
+    with photo.open("rb") as handle:
+        resp = poster(
+            url,
+            data={"chat_id": chat_id, "caption": caption},
+            files={"photo": handle},
+            timeout=60,
+        )
+    resp.raise_for_status()
+    return True
+
+
 def send_telegram(
     text: str,
     *,
@@ -248,7 +275,19 @@ def main(argv: list[str] | None = None) -> int:
             predict=args.predict,
             data_dir=PROJECT_DIR / "data",
         )
-        text = format_post(args.slot, games, preseason=args.preseason)
+        if args.slot == "evening":
+            if not games:
+                text = ""
+                photo = None
+            else:
+                text = evening_card.evening_caption(len(games), preseason=args.preseason)
+                photo = evening_card.render_evening_card(
+                    games,
+                    PROJECT_DIR / "data" / "channel" / f"evening-{slate_date.isoformat()}.png",
+                )
+        else:
+            text = format_post(args.slot, games, preseason=args.preseason)
+            photo = None
     except ValueError as exc:
         print(f"[publish] {exc}", file=sys.stderr)
         return 1
@@ -256,10 +295,15 @@ def main(argv: list[str] | None = None) -> int:
         print(fmt.SKIP_POST)
         return 0
     print(text)
+    if photo is not None:
+        print(photo)
     if not args.post:
         return 0
     chat_id = resolve_chat_id(args.to)
-    ok = send_telegram(text, chat_id=chat_id)
+    if photo is not None:
+        ok = send_telegram_photo(photo, text, chat_id=chat_id)
+    else:
+        ok = send_telegram(text, chat_id=chat_id, parse_mode="HTML")
     if not ok:
         return 1
     print(f"[publish] sent -> {args.to}", file=sys.stderr)

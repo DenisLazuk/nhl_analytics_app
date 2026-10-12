@@ -15,6 +15,7 @@ data/backups/
 data/preds/*.json
 data/preds/predictions.csv
 data/lineups/
+data/channel/
 
 .venv/
 

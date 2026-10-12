@@ -40,9 +40,18 @@ from nhl_api import (
     get_team_summary_asof as api_get_team_summary_asof,
     teams_played_on as api_teams_played_on,
 )
+from nhl_api.schedule import rolling_form
 
 MP_GBG_URL = "https://moneypuck.com/moneypuck/playerData/careers/gameByGame/all_teams.csv"
+MP_TEAM_URL = (
+    "https://moneypuck.com/moneypuck/playerData/teamGameByGame/{season}/regular/{team}.csv"
+)
 MP_SHOTS_URL = "https://moneypuck.com/moneypuck/playerData/shots/shots_{season}.zip"
+MP_TEAMS = (
+    "ANA", "BOS", "BUF", "CAR", "CBJ", "CGY", "CHI", "COL", "DAL", "DET", "EDM", "FLA",
+    "LAK", "MIN", "MTL", "NJD", "NSH", "NYI", "NYR", "OTT", "PHI", "PIT", "SEA", "SJS",
+    "STL", "TBL", "TOR", "UTA", "VAN", "VGK", "WPG", "WSH",
+)
 MP_USECOLS = [
     "season", "team", "opposingTeam", "home_or_away", "gameDate", "gameId", "situation",
     "playoffGame", "xGoalsFor", "xGoalsAgainst",
@@ -90,7 +99,7 @@ def _read_mp_team_cache(cache: Path) -> pd.DataFrame:
     return df
 
 
-def _download_mp_team_games(season: int) -> pd.DataFrame:
+def _download_mp_bulk(season: int) -> pd.DataFrame:
     print(f"[data] downloading MoneyPuck game-by-game data (season {season}) ...",
           file=sys.stderr)
     chunks = []
@@ -112,6 +121,67 @@ def _download_mp_team_games(season: int) -> pd.DataFrame:
     df = pd.concat(chunks, ignore_index=True)
     df["team"] = df["team"].replace(MP_CODE_FIX)
     return df
+
+
+def _frame_from_team_csv(text: str, season: int) -> pd.DataFrame:
+    frame = pd.read_csv(io.StringIO(text))
+    if frame.empty:
+        return pd.DataFrame(columns=MP_USECOLS)
+    if "position" in frame.columns:
+        frame = frame[frame["position"] == "Team Level"]
+    if "situation" in frame.columns:
+        frame = frame[frame["situation"].isin(["all", "5on5"])]
+    frame = frame.copy()
+    frame["season"] = season
+    frame["playoffGame"] = 0
+    for col in MP_USECOLS:
+        if col not in frame.columns:
+            frame[col] = pd.NA
+    return frame.loc[:, MP_USECOLS]
+
+
+def _download_mp_by_team(season: int) -> pd.DataFrame:
+    """Per-team regular-season files. The bulk all_teams.csv is often behind Cloudflare."""
+    print(f"[data] downloading MoneyPuck team files (season {season}) ...", file=sys.stderr)
+    frames = []
+    errors = 0
+    for abbrev in MP_TEAMS:
+        url = MP_TEAM_URL.format(season=season, team=abbrev)
+        try:
+            response = requests.get(url, headers=MP_HEADERS, timeout=60)
+        except requests.RequestException:
+            errors += 1
+            continue
+        if response.status_code == 404:
+            continue
+        try:
+            response.raise_for_status()
+        except requests.HTTPError:
+            errors += 1
+            if response.status_code == 403:
+                break
+            continue
+        frame = _frame_from_team_csv(response.text, season)
+        if not frame.empty:
+            frames.append(frame)
+    if not frames:
+        if errors:
+            raise requests.HTTPError(f"MoneyPuck team files unavailable ({errors} errors)")
+        return pd.DataFrame(columns=MP_USECOLS)
+    df = pd.concat(frames, ignore_index=True)
+    df["team"] = df["team"].replace(MP_CODE_FIX)
+    return df
+
+
+def _download_mp_team_games(season: int) -> pd.DataFrame:
+    try:
+        return _download_mp_bulk(season)
+    except requests.RequestException as exc:
+        print(
+            f"[data] MoneyPuck bulk file failed ({exc}); using team files",
+            file=sys.stderr,
+        )
+        return _download_mp_by_team(season)
 
 
 def load_moneypuck_season(season: int, refresh: bool = False) -> pd.DataFrame:
@@ -217,29 +287,56 @@ def league_en_asof(en: pd.DataFrame, slate_date: date) -> float:
     return past["en_for"].sum() / n_games
 
 
-def mp_features(df: pd.DataFrame, en: pd.DataFrame, team: str, slate_date: date) -> dict:
+def mp_features(
+    df: pd.DataFrame,
+    en: pd.DataFrame,
+    team: str,
+    slate_date: date,
+    prev_df: pd.DataFrame | None = None,
+) -> dict:
     cutoff = int(slate_date.strftime("%Y%m%d"))
     t = df[(df["team"] == team) & (df["gameDate"] < cutoff)]
     ev = t[t["situation"] == "5on5"].sort_values("gameDate")
     al = t[t["situation"] == "all"].sort_values("gameDate")
     e = en[(en["team"] == team) & (en["gameDate"] < cutoff)]
-    if ev.empty or al.empty:
-        return {"xg5v5": 0.5, "xg5v5_l10": 0.5, "xgf_pg": 3.0, "xga_pg": 3.0,
-                "gf_l15": 3.0, "ga_l15": 3.0, "en_for_pg": 0.0, "en_against_pg": 0.0,
-                "mp_gp": 0, "rest_days": None}
-    last_game = datetime.strptime(str(int(al["gameDate"].max())), "%Y%m%d").date()
 
     def xg_share(rows: pd.DataFrame) -> float:
         xf = rows["scoreVenueAdjustedxGoalsFor"].sum()
         xa = rows["scoreVenueAdjustedxGoalsAgainst"].sum()
         return xf / (xf + xa) if (xf + xa) else 0.5
 
+    rolling_src = df
+    if prev_df is not None and not prev_df.empty:
+        rolling_src = pd.concat([prev_df, df], ignore_index=True)
+    rolling = rolling_src[
+        (rolling_src["team"] == team)
+        & (rolling_src["situation"] == "5on5")
+        & (rolling_src["gameDate"] < cutoff)
+    ].sort_values("gameDate")
+    l10 = rolling.tail(10)
+    if ev.empty or al.empty:
+        return {
+            "xg5v5": 0.5,
+            "xg5v5_l10": xg_share(l10) if len(l10) else 0.5,
+            "xg5v5_l10_gp": int(len(l10)),
+            "xgf_pg": 3.0,
+            "xga_pg": 3.0,
+            "gf_l15": 3.0,
+            "ga_l15": 3.0,
+            "en_for_pg": 0.0,
+            "en_against_pg": 0.0,
+            "mp_gp": 0,
+            "rest_days": None,
+        }
+    last_game = datetime.strptime(str(int(al["gameDate"].max())), "%Y%m%d").date()
+
     al_en = al.merge(e[["gameId", "en_for", "en_against"]], on="gameId", how="left")
     al_en[["en_for", "en_against"]] = al_en[["en_for", "en_against"]].fillna(0)
     tail = al_en.tail(15)
     return {
         "xg5v5": xg_share(ev),
-        "xg5v5_l10": xg_share(ev.tail(10)),
+        "xg5v5_l10": xg_share(l10) if len(l10) else 0.5,
+        "xg5v5_l10_gp": int(len(l10)),
         "xgf_pg": al["xGoalsFor"].sum() / len(al),
         "xga_pg": al["xGoalsAgainst"].sum() / len(al),
         "gf_l15": (tail["goalsFor"] - tail["en_for"]).mean(),
@@ -321,15 +418,35 @@ class TeamState:
         return self.rest_days is not None and self.rest_days >= LAYOFF_DAYS
 
 
+def _record_gp(record: str) -> int:
+    try:
+        return sum(int(part) for part in str(record).split("-"))
+    except ValueError:
+        return 0
+
+
+def _form_window(abbrev: str, slate_date: date, standings_row: dict) -> tuple[str, float]:
+    fallback = (standings_row.get("l10_record") or "0-0-0", float(standings_row.get("l10_pts_pct") or 0.5))
+    try:
+        record, pts_pct = rolling_form(abbrev, slate_date)
+    except Exception:
+        return fallback
+    if _record_gp(record) < 5:
+        return fallback
+    return record, pts_pct
+
+
 def build_state(abbrev: str, standings: dict, summary: dict, mp: pd.DataFrame,
                 en: pd.DataFrame, priors: dict, slate_date: date,
                 played_yesterday: set[str],
                 goalie_info: dict | None = None,
-                injury_info: dict | None = None) -> TeamState:
+                injury_info: dict | None = None,
+                prev_mp: pd.DataFrame | None = None) -> TeamState:
     st = standings.get(abbrev) or {
         "record": "0-0-0", "l10_record": "0-0-0", "l10_pts_pct": 0.5, "motiv": None}
     prior = priors.get(abbrev, priors["__league__"])
-    f = mp_features(mp, en, abbrev, slate_date)
+    f = mp_features(mp, en, abbrev, slate_date, prev_df=prev_mp)
+    l10_record, l10_pts_pct = _form_window(abbrev, slate_date, st)
     sm = summary.get(abbrev)
     gp = sm["gp"] if sm else 0
     w = gp / (gp + K_SHRINK)
@@ -359,15 +476,15 @@ def build_state(abbrev: str, standings: dict, summary: dict, mp: pd.DataFrame,
     inj = injury_info or {}
 
     return TeamState(
-        abbrev=abbrev, record=st["record"], l10_record=st["l10_record"],
-        l10_pts_pct=st["l10_pts_pct"],
+        abbrev=abbrev, record=st["record"], l10_record=l10_record,
+        l10_pts_pct=l10_pts_pct,
         gf_adj=shrink(cur["gf_pg"], "gf_pg"), ga_adj=shrink(cur["ga_pg"], "ga_pg"),
         gf_l15=f["gf_l15"] if f["mp_gp"] else prior["gf_pg"],
         ga_l15=f["ga_l15"] if f["mp_gp"] else prior["ga_pg"],
         pp=shrink(cur["pp"], "pp"), pk=shrink(cur["pk"], "pk"),
         sv=shrink(cur["sv"], "sv"),
         xg5v5=shrink(f["xg5v5"] if f["mp_gp"] else prior["xg5v5"], "xg5v5"),
-        xg5v5_l10=f["xg5v5_l10"] if f["mp_gp"] else prior["xg5v5"],
+        xg5v5_l10=f["xg5v5_l10"] if f["xg5v5_l10_gp"] else prior["xg5v5"],
         xgf_pg=shrink(f["xgf_pg"] if f["mp_gp"] else prior["xgf_pg"], "xgf_pg"),
         xga_pg=shrink(f["xga_pg"] if f["mp_gp"] else prior["xga_pg"], "xga_pg"),
         b2b=abbrev in played_yesterday,
@@ -453,7 +570,8 @@ def why_factors(h: TeamState, a: TeamState, contribs: dict) -> list[str]:
                          f"(team Sv% {t.sv:.3f} vs {o.sv:.3f})")
     c = contribs["l10pts"]
     t, o = (h, a) if c > 0 else (a, h)
-    texts["l10pts"] = f"{t.abbrev} hotter form ({t.l10_record} vs {o.l10_record} last 10)"
+    if min(_record_gp(h.l10_record), _record_gp(a.l10_record)) >= 5:
+        texts["l10pts"] = f"{t.abbrev} hotter form ({t.l10_record} vs {o.l10_record} last 10)"
     c = contribs["gdiff"]
     t = side(c)
     texts["gdiff"] = (f"{t.abbrev} better EN-adjusted goal differential "
@@ -602,6 +720,7 @@ def load_context(
         mp = pd.DataFrame(columns=MP_USECOLS)
     en = load_en_goals(season, mp, refresh=refresh)
     priors = get_priors(season - 1, refresh=False)
+    prev_mp = load_moneypuck_season(season - 1, refresh=False)
     goalies, injuries = _load_goalie_injury_ctx(
         slate_date, use_db, allow_landing=allow_landing,
     )
@@ -610,6 +729,7 @@ def load_context(
         "standings": standings,
         "summary": summary,
         "mp": mp,
+        "mp_prev": prev_mp,
         "en": en,
         "priors": priors,
         "league_en": league_en_asof(en, slate_date),
@@ -624,10 +744,12 @@ def predict_game(ctx: dict, home: str, away: str) -> dict:
     inj = ctx.get("injuries") or {}
     h = build_state(home, ctx["standings"], ctx["summary"], ctx["mp"], ctx["en"],
                     ctx["priors"], ctx["slate_date"], ctx["played_yesterday"],
-                    goalie_info=gk.get(home), injury_info=inj.get(home))
+                    goalie_info=gk.get(home), injury_info=inj.get(home),
+                    prev_mp=ctx.get("mp_prev"))
     a = build_state(away, ctx["standings"], ctx["summary"], ctx["mp"], ctx["en"],
                     ctx["priors"], ctx["slate_date"], ctx["played_yesterday"],
-                    goalie_info=gk.get(away), injury_info=inj.get(away))
+                    goalie_info=gk.get(away), injury_info=inj.get(away),
+                    prev_mp=ctx.get("mp_prev"))
     pred = predict(h, a, ctx["league_en"])
     lean = h.abbrev if pred["p_home"] >= 0.5 else a.abbrev
     return {"h": h, "a": a, "pred": pred, "lean": lean}

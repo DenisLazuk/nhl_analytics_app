@@ -87,19 +87,13 @@ python -c "from PIL import Image; from pathlib import Path; s=Image.open('web/im
 5. Одну и ту же фразу о продукте держать на сайте, в Telegram, на vc/Habr/Sports.ru.
 6. Свежесть: раз в 1–2 месяца обновлять дату в подвале и факты модели.
 
-### Bing: «Discovered but not crawled»
+### Bing
 
-**Факт 11.09:** URL Inspection всё ещё «Discovered but not crawled» / «URL cannot appear on Bing» (обнаружен 28.08). **Request indexing не сдвинул статус.** Это не баг nginx/`robots.txt`: сайт отдаёт 200, Google уже в индексе, `Bingbot` разрешён. Live URL в кабинете Bing может быть зелёной («can be indexed») при красном Index — страница технически ок, в очередь обхода Bing её не ставит.
+**Факт 12.10:** DIS-6c закрыт. Support Bing Webmaster помог: Index и Live URL зелёные.
 
-Новый сайт, мало внешних ссылок, «Request indexing» только ставит в очередь и часто ничего не делает.
+До этого, на **04.10**, URL Inspection был «Discovered but not crawled» / «URL cannot appear on Bing» (так же 11.09, обнаружен 28.08). Request indexing статус не сдвинул. Сайт при этом отдавал 200, Google уже был в индексе, `Bingbot` разрешён, Live URL в кабинете была зелёная. Тикет отправлен **05.10**.
 
-**Что ещё можно сделать:**
-1. После деплоя `web/` — `python scripts/indexnow_ping.py` (ожидание HTTP 202).
-2. **Sitemaps** → удалить и снова добавить `https://hockeynumbers.app/sitemap.xml`.
-3. Cloudflare → Security / Bots: не резать Bingbot.
-4. Если через **2–3 недели** после IndexNow статус тот же — тикет в Bing Webmaster Support: скрин URL Inspection, «site:hockeynumbers.app = 0, GSC already indexed, Request indexing no-op».
-
-**Проверка снаружи:** `site:hockeynumbers.app` в Bing — ноль страниц hockeynumbers.app (норма, пока не было краула).
+Пока Index был красным, помогали IndexNow после деплоя (`python scripts/indexnow_ping.py`, ожидание HTTP 202), передобавление sitemap и проверка, что Cloudflare не режет Bingbot. Request indexing сам статус не сдвинул. Закрыл тикет в Support.
 
 **После деплоя `web/` на VPS** (Git Bash, из любой папки):
 

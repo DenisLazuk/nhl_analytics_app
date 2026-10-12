@@ -1,9 +1,8 @@
 [Unit]
-Description=Morning channel post at 13:00 Moscow (BOT-3)
+Description=Morning recap disabled 02.10 (slot removed)
 
 [Timer]
-OnCalendar=*-*-* 13:00:00 Europe/Moscow
-Persistent=true
+# Разбор ночи снят 02.10. Не включать, пока не будет нового формата.
 Unit=hockeynumbers-channel-morning.service
 
 [Install]

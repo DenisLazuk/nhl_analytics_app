@@ -1,4 +1,7 @@
-"""Составы на матч из превью NHL.com (forge), отдельным сообщением от вечернего анонса.
+"""Составы на матч из превью NHL.com (forge).
+
+В канал не отправляются с 11.10.2026: `--post` выходит сразу и ничего не шлёт.
+Таймер на сервере нужно выключить отдельно, см. deploy/README.md.
 
 Группа по времени старта: матчи топ-6 с разрывом не больше 2 часов уходят одним
 сообщением, когда звенья есть у каждого в группе. Следующая группа не ждёт предыдущую.
@@ -114,13 +117,18 @@ _MATCH_ORDER = sorted(TEAM_MATCH.items(), key=lambda item: len(item[1]), reverse
 
 @dataclass(frozen=True)
 class Lineup:
-    forwards: tuple[tuple[str, str, str], ...]
+    forwards: tuple[tuple[str, ...], ...]
     defense: tuple[tuple[str, str], ...]
     goalies: tuple[str, ...]
 
     @property
     def complete(self) -> bool:
-        return len(self.forwards) == 4 and len(self.defense) == 3 and len(self.goalies) >= 1
+        lines_ok = (
+            len(self.forwards) == 4
+            and all(len(line) == 3 for line in self.forwards[:3])
+            and len(self.forwards[3]) in (2, 3)
+        )
+        return lines_ok and len(self.defense) == 3 and len(self.goalies) >= 1
 
 
 def projections_slug(slate: date) -> str:
@@ -143,21 +151,48 @@ def match_team(header: str) -> str | None:
     return None
 
 
+def _unit_parts(line: str) -> list[str] | None:
+    if "--" not in line and "—" not in line:
+        return None
+    # «---» в превью — тот же разделитель, что и «--». Один дефис внутри имени не трогаем.
+    parts = re.split(r"\s*(?:—|-{2,})\s*", line)
+    return [part.strip(" -") for part in parts if part.strip(" -")]
+
+
 def _classify(lines: list[str]) -> Lineup | None:
-    forwards: list[tuple[str, str, str]] = []
-    defense: list[tuple[str, str]] = []
-    goalies: list[str] = []
+    """Четвёртая тройка может быть из двух. Лишний полевой перед вратарями не вратарь."""
+    parsed: list[tuple[str, ...]] = []
     for line in lines:
-        if "--" in line or "—" in line:
-            parts = [part.strip() for part in re.split(r"\s*(?:--|—)\s*", line) if part.strip()]
-            if len(parts) == 3:
-                forwards.append((parts[0], parts[1], parts[2]))
-            elif len(parts) == 2:
-                defense.append((parts[0], parts[1]))
-            else:
-                return None
-        elif re.search(r"[A-Za-z]", line):
-            goalies.append(line)
+        parts = _unit_parts(line)
+        if parts is None:
+            if re.search(r"[A-Za-z]", line):
+                parsed.append((line,))
+            continue
+        if len(parts) not in (2, 3):
+            return None
+        parsed.append(tuple(parts))
+
+    forwards: list[tuple[str, ...]] = []
+    defense: list[tuple[str, str]] = []
+    singles: list[str] = []
+    seen_pair = False
+    for index, parts in enumerate(parsed):
+        if len(parts) == 1:
+            singles.append(parts[0])
+            continue
+        if singles or (len(parts) == 3 and seen_pair):
+            return None
+        if len(parts) == 3:
+            forwards.append(parts)
+            continue
+        pairs_after = sum(1 for later in parsed[index + 1 :] if len(later) == 2)
+        if len(forwards) == 3 and not seen_pair and pairs_after >= 3:
+            forwards.append(parts)
+            continue
+        seen_pair = True
+        defense.append((parts[0], parts[1]))
+
+    goalies = singles[1:] if len(singles) >= 3 else list(singles)
     lineup = Lineup(tuple(forwards), tuple(defense), tuple(goalies))
     return lineup if lineup.complete else None
 
@@ -181,7 +216,7 @@ def parse_lineups(markdown: str) -> dict[str, Lineup]:
         line = clean_line(raw)
         if not line:
             continue
-        header = re.match(r"(.+?)\s+projected lineup\b", line, re.IGNORECASE)
+        header = re.match(r"(.+?)\s+projected line(?:up|s)\b", line, re.IGNORECASE)
         if header:
             flush()
             current = match_team(header.group(1))
@@ -270,26 +305,93 @@ def _b(text: str) -> str:
     return f"<b>{escape(text)}</b>"
 
 
-def _format_team(abbrev: str, lineup: Lineup) -> str:
+def _player_key(name: str) -> str:
+    return re.sub(r"[^a-z]", "", name.lower())
+
+
+def _roster_season(today: date | None = None) -> str:
+    day = today or datetime.now(ET).date()
+    year = day.year if day.month >= 9 else day.year - 1
+    return f"{year}{year + 1}"
+
+
+def _roster_players(payload: dict) -> list[dict]:
+    rows: list[dict] = []
+    for group in ("forwards", "defensemen", "goalies"):
+        rows.extend(payload.get(group) or [])
+    return rows
+
+
+def russian_keys(abbrevs: set[str], session: requests.Session | None = None) -> set[str]:
+    """Ключи имён игроков с birthCountry RUS. Сбой ростера не ломает пост."""
+    from nhl_api.client import API_WEB, get_json
+
+    found: set[str] = set()
+    season = _roster_season()
+    for abbrev in sorted(abbrevs):
+        url = f"{API_WEB}/roster/{abbrev}/{season}"
+        try:
+            if session is None:
+                payload = get_json(url)
+            else:
+                response = session.get(url, timeout=60)
+                response.raise_for_status()
+                payload = response.json()
+        except Exception as exc:
+            print(f"[lineups] ростер {abbrev} недоступен: {exc}", file=sys.stderr)
+            continue
+        if not isinstance(payload, dict):
+            continue
+        for player in _roster_players(payload):
+            if str(player.get("birthCountry") or "").upper() != "RUS":
+                continue
+            first = ((player.get("firstName") or {}).get("default") or "").strip()
+            last = ((player.get("lastName") or {}).get("default") or "").strip()
+            full = f"{first} {last}".strip()
+            if full:
+                found.add(_player_key(full))
+            if last:
+                found.add(_player_key(last))
+    return found
+
+
+def _format_player(name: str, russian: set[str]) -> str:
+    if _player_key(name) in russian:
+        return _b(name.upper())
+    return escape(name)
+
+
+def _format_unit(index: int, names: tuple[str, ...], russian: set[str]) -> str:
+    body = " -- ".join(_format_player(name, russian) for name in names)
+    return f"{NUMS[index]}: {body}"
+
+
+def _format_team(abbrev: str, lineup: Lineup, russian: set[str] | None = None) -> str:
+    marked = russian or set()
     city = fmt.TEAM_CITY.get(abbrev, (fmt.team_ru(abbrev),))[0]
     mark = TEAM_EMOJI.get(abbrev, "")
     title = f"{mark} {city} {mark}".strip()
     rows = [_b(title), "", _b("🎯 ТРОЙКИ НАПАДЕНИЯ 🎯"), ""]
     for index, trio in enumerate(lineup.forwards):
-        rows.append(escape(f"{NUMS[index]}: {' -- '.join(trio)}"))
+        rows.append(_format_unit(index, trio, marked))
     rows += ["", _b("🛡️ ПАРЫ ЗАЩИТНИКОВ 🛡️"), ""]
     for index, pair in enumerate(lineup.defense):
-        rows.append(escape(f"{NUMS[index]}: {' -- '.join(pair)}"))
+        rows.append(_format_unit(index, pair, marked))
     rows += ["", _b("🥅 БРИГАДА ВРАТАРЕЙ 🥅"), ""]
     for index, goalie in enumerate(lineup.goalies):
-        rows.append(escape(f"{NUMS[index]}: {goalie}"))
+        rows.append(_format_unit(index, (goalie,), marked))
     return "\n".join(rows)
 
 
-def format_game(game: dict[str, Any], lineups: dict[str, Lineup]) -> str:
+def format_game(
+    game: dict[str, Any],
+    lineups: dict[str, Lineup],
+    russian: set[str] | None = None,
+) -> str:
+    marked = russian or set()
     head = _b(f"🏒 СОСТАВ НА МАТЧ {game['away']} @ {game['home']} 🏒")
-    away = _format_team(game["away"], lineups[game["away"]])
-    home = _format_team(game["home"], lineups[game["home"]])
+    away = _format_team(game["away"], lineups[game["away"]], marked)
+    home = _format_team(game["home"], lineups[game["home"]], marked)
     return f"{head}\n\n{away}\n\n{home}"
 
 
@@ -298,6 +400,7 @@ def ready_posts(
     lineups: dict[str, Lineup],
     *,
     already_sent: set[int] | None = None,
+    russian: set[str] | None = None,
 ) -> tuple[list[tuple[list[dict[str, Any]], str]], list[dict[str, Any]]]:
     """Сообщения к отправке и матчи, по которым звеньев ещё нет."""
     sent = already_sent or set()
@@ -306,7 +409,7 @@ def ready_posts(
     waiting: list[dict[str, Any]] = []
     for cluster in cluster_games(pending):
         if all(_game_ready(game, lineups) for game in cluster):
-            text = "\n\n".join(format_game(game, lineups) for game in cluster)
+            text = "\n\n".join(format_game(game, lineups, russian) for game in cluster)
             posts.append((cluster, text))
         else:
             waiting.extend(game for game in cluster if not _game_ready(game, lineups))
@@ -351,7 +454,14 @@ def run(slate: date, *, data_dir: Path, post: bool, target: str) -> int:
         print("нет матчей топ-6 — составы не отправляем")
         return 0
     lineups = fetch_lineups(slate, games)
-    posts, waiting = ready_posts(games, lineups, already_sent=load_sent(sent_path(data_dir, slate)))
+    clubs = {side for game in games for side in (game["home"], game["away"])}
+    marked = russian_keys(clubs)
+    posts, waiting = ready_posts(
+        games,
+        lineups,
+        already_sent=load_sent(sent_path(data_dir, slate)),
+        russian=marked,
+    )
     for cluster, text in posts:
         clocks = ", ".join(f"{game['away']}@{game['home']} {_clock(game)}" for game in cluster)
         print(f"--- {clocks} ---")
@@ -389,8 +499,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     pub.load_dotenv(PROJECT_DIR / ".env")
     args = parse_args(argv)
+    if args.post:
+        print("составы сняты с расписания — в канал не отправляем")
+        return 0
     slate = date.fromisoformat(args.date) if args.date else nhl_slate_date()
-    return run(slate, data_dir=PROJECT_DIR / "data", post=args.post, target=args.to)
+    return run(slate, data_dir=PROJECT_DIR / "data", post=False, target=args.to)
 
 
 if __name__ == "__main__":

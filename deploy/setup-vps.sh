@@ -57,7 +57,8 @@ systemctl daemon-reload
 systemctl enable --now hockeynumbers-waitlist.service
 systemctl enable --now hockeynumbers-pipeline.timer
 echo "BOT-3 channel timers installed but not started. After dry-run:"
-echo "  systemctl enable --now hockeynumbers-channel-morning.timer hockeynumbers-channel-evening.timer"
+echo "  systemctl disable --now hockeynumbers-channel-morning.timer"
+echo "  systemctl enable --now hockeynumbers-channel-evening.timer"
 echo "  systemctl enable --now hockeynumbers-lineups.timer"
 
 install -m 644 "$APP_DIR/deploy/nginx-hockeynumbers.app.conf" /etc/nginx/sites-available/hockeynumbers.app
