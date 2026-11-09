@@ -127,6 +127,8 @@ def test_run_evening_logs_then_publish(monkeypatch, tmp_path):
 
 
 def test_run_evening_uses_existing_log_when_refresh_fails(monkeypatch, tmp_path):
+    alerts: list[str] = []
+    posted: list[tuple[object, str]] = []
     monkeypatch.setattr(
         pc.log_predictions,
         "run_log",
@@ -143,10 +145,78 @@ def test_run_evening_uses_existing_log_when_refresh_fails(monkeypatch, tmp_path)
         lambda *_a, **_k: [{"home": "WSH", "away": "PHI"}],
     )
     monkeypatch.setattr(pc.evening_card, "render_evening_card", lambda games, path: path)
-    monkeypatch.setattr(pc.pub, "send_telegram_photo", lambda *_a, **_k: True)
+    monkeypatch.setattr(
+        pc.pub,
+        "send_telegram_photo",
+        lambda path, caption, **_k: posted.append((path, caption)) or True,
+    )
+    monkeypatch.setattr(pc, "send_alert", lambda text, **_k: alerts.append(text) or True)
 
     code = pc.run_evening(date(2026, 3, 31), data_dir=tmp_path, post=True)
     assert code == 0
+    assert len(posted) == 1
+    assert len(alerts) == 1
+    assert "2026-03-31" in alerts[0]
+    assert "сохранённый лог" in alerts[0]
+
+
+def test_run_evening_alerts_on_stale_inputs_and_still_posts(monkeypatch, tmp_path):
+    alerts: list[str] = []
+    posted: list[tuple[object, str]] = []
+
+    def run_log(_slate, **_k):
+        pc.freshness.note("MoneyPuck 2026 заканчивается на 20261018")
+        return {"games": []}
+
+    monkeypatch.setattr(pc.log_predictions, "run_log", run_log)
+    monkeypatch.setattr(
+        pc.pub,
+        "resolve_games",
+        lambda *_a, **_k: [{"home": "CHI", "away": "FLA", "p_home": 0.42}],
+    )
+    monkeypatch.setattr(pc.evening_card, "render_evening_card", lambda games, path: path)
+    monkeypatch.setattr(
+        pc.pub,
+        "send_telegram_photo",
+        lambda path, caption, **_k: posted.append((path, caption)) or True,
+    )
+    monkeypatch.setattr(pc, "send_alert", lambda text, **_k: alerts.append(text) or True)
+
+    code = pc.run_evening(date(2026, 10, 25), data_dir=tmp_path, post=True)
+    assert code == 0
+    assert len(posted) == 1
+    assert len(alerts) == 1
+    assert "старому кэшу" in alerts[0]
+    assert "20261018" in alerts[0]
+
+
+def test_run_evening_continues_when_stale_alert_fails(monkeypatch, tmp_path):
+    posted: list[str] = []
+
+    def run_log(_slate, **_k):
+        pc.freshness.note("таблица на 2026-10-24 не обновилась, взята из кэша")
+        return {"games": []}
+
+    def boom(*_a, **_k):
+        raise RuntimeError("alert chat down")
+
+    monkeypatch.setattr(pc.log_predictions, "run_log", run_log)
+    monkeypatch.setattr(
+        pc.pub,
+        "resolve_games",
+        lambda *_a, **_k: [{"home": "VAN", "away": "MIN", "p_home": 0.33}],
+    )
+    monkeypatch.setattr(pc.evening_card, "render_evening_card", lambda games, path: path)
+    monkeypatch.setattr(
+        pc.pub,
+        "send_telegram_photo",
+        lambda path, caption, **_k: posted.append(caption) or True,
+    )
+    monkeypatch.setattr(pc, "send_alert", boom)
+
+    code = pc.run_evening(date(2026, 10, 25), data_dir=tmp_path, post=True)
+    assert code == 0
+    assert len(posted) == 1
 
 
 def test_main_alerts_on_failure(monkeypatch):

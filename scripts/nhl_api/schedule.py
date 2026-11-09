@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
-from datetime import date
+import sys
+from datetime import date, timedelta
+
+import requests
+
+import freshness
 
 from .client import API_WEB, get_json
 
@@ -94,8 +99,39 @@ def _game_day(raw: dict) -> date | None:
         return None
 
 
-def _club_results(abbrev: str, season: int) -> list[dict]:
-    payload = get_json(f"{API_WEB}/club-schedule-season/{abbrev}/{nhl_season_id(season)}")
+def _latest_settled(payload: dict | None) -> date | None:
+    latest: date | None = None
+    for raw in (payload or {}).get("games") or []:
+        if raw.get("gameType", 2) != 2:
+            continue
+        if str(raw.get("gameState") or "").upper() not in _SETTLED:
+            continue
+        day = _game_day(raw)
+        if day is not None and (latest is None or day > latest):
+            latest = day
+    return latest
+
+
+def _schedule_covers(payload: dict | None, before: date) -> bool:
+    """True when the cached season already includes a settled game on the eve of `before`."""
+    latest = _latest_settled(payload)
+    return latest is not None and latest >= before - timedelta(days=1)
+
+
+def _club_results(abbrev: str, season: int, *, before: date | None = None) -> list[dict]:
+    url = f"{API_WEB}/club-schedule-season/{abbrev}/{nhl_season_id(season)}"
+    payload = get_json(url)
+    if before is not None and not _schedule_covers(payload, before):
+        try:
+            payload = get_json(url, use_cache=False)
+        except requests.RequestException as exc:
+            print(
+                f"[data] club schedule {abbrev} {season} refresh failed ({exc}); using cache",
+                file=sys.stderr,
+            )
+            freshness.note(
+                f"расписание {abbrev} {season} не обновилось, форма взята из кэша"
+            )
     rows: list[dict] = []
     for raw in (payload or {}).get("games") or []:
         if raw.get("gameType", 2) != 2:
@@ -130,7 +166,8 @@ def rolling_form(abbrev: str, before: date, n: int = 10) -> tuple[str, float]:
     season = before.year - 1 if before.month < 9 else before.year
     collected: list[dict] = []
     for year in (season, season - 1):
-        collected.extend(_club_results(abbrev, year))
+        # The season that contains `before` is still growing; the previous one is finished.
+        collected.extend(_club_results(abbrev, year, before=before if year == season else None))
         done = [row for row in collected if row["date"] < before]
         if len(done) >= n:
             break

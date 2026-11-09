@@ -17,7 +17,7 @@ STATS_REST = "https://api.nhle.com/stats/rest/en"
 
 
 def get_json(url: str, params: dict | None = None, use_cache: bool = True) -> dict:
-    """GET JSON with a local file cache (historical snapshots are immutable)."""
+    """GET JSON. A finished snapshot stays cached; a live refetch replaces the file."""
     key = hashlib.md5(f"{url}|{json.dumps(params, sort_keys=True)}".encode()).hexdigest()
     cache = API_CACHE_DIR / f"{key}.json"
     if use_cache and cache.exists():
@@ -28,7 +28,6 @@ def get_json(url: str, params: dict | None = None, use_cache: bool = True) -> di
     r = requests.get(url, params=params, headers=UA, timeout=60)
     r.raise_for_status()
     data = r.json()
-    if use_cache:
-        API_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        cache.write_text(json.dumps(data), encoding="utf-8")
+    API_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps(data), encoding="utf-8")
     return data

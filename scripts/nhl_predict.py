@@ -32,6 +32,7 @@ from pathlib import Path
 import pandas as pd
 import requests
 
+import freshness
 from nhl_api import (
     DATA_DIR,
     get_slate as api_get_slate,
@@ -197,11 +198,14 @@ def load_moneypuck_season(season: int, refresh: bool = False) -> pd.DataFrame:
         df = _download_mp_team_games(season)
     except requests.RequestException as exc:
         if cache.exists():
+            cached = _read_mp_team_cache(cache)
+            latest = int(cached["gameDate"].max()) if not cached.empty else None
             print(
-                f"[data] MoneyPuck download failed ({exc}); using cached {cache.name}",
+                f"[data] MoneyPuck download failed ({exc}); using cached {cache.name} "
+                f"through {latest}",
                 file=sys.stderr,
             )
-            return _read_mp_team_cache(cache)
+            return cached
         print(
             f"[data] MoneyPuck download failed ({exc}) and no cache at {cache.name}; "
             "current-season xG will fall back to the prior season",
@@ -599,6 +603,8 @@ def why_factors(h: TeamState, a: TeamState, contribs: dict) -> list[str]:
 def _resolve_use_db(slate_date: date, use_db: bool | None) -> bool:
     if use_db is False:
         return False
+    if _live_slate(slate_date):
+        return False
     try:
         from nhl_store import db_exists, has_team_form
     except ImportError:
@@ -675,6 +681,34 @@ def season_for(slate_date: date) -> int:
     return slate_date.year - 1 if slate_date.month < 9 else slate_date.year
 
 
+def _mp_cache_max_date(season: int) -> int | None:
+    cache = DATA_DIR / f"mp_team_games_{season}.csv"
+    if not cache.is_file():
+        return None
+    try:
+        frame = pd.read_csv(cache, usecols=["gameDate"])
+    except (OSError, ValueError):
+        return None
+    if frame.empty:
+        return None
+    return int(frame["gameDate"].max())
+
+
+def _mp_cache_is_fresh(season: int, slate_date: date) -> bool:
+    """True when the file already includes games through the day before the slate."""
+    latest = _mp_cache_max_date(season)
+    if latest is None:
+        return False
+    need = int((slate_date - timedelta(days=1)).strftime("%Y%m%d"))
+    return latest >= need
+
+
+def _live_slate(slate_date: date, today: date | None = None) -> bool:
+    """Today and yesterday are still moving; do not serve them from a morning snapshot."""
+    today = today or date.today()
+    return slate_date >= today - timedelta(days=1)
+
+
 def _load_goalie_injury_ctx(
     slate_date: date,
     use_db: bool | None,
@@ -709,8 +743,15 @@ def load_context(
     standings = get_standings(asof, slate_date=slate_date, use_db=use_db)
     summary = get_team_summary_asof(slate_date, standings, use_db=use_db) if standings else {}
     season_started = not standings or any((row.get("gp") or 0) > 0 for row in standings.values())
+    mp_refresh = refresh or not _mp_cache_is_fresh(season, slate_date)
+    if season_started and mp_refresh and not refresh:
+        print(
+            f"[data] MoneyPuck {season} cache ends {_mp_cache_max_date(season)}; "
+            f"refreshing through {asof.isoformat()}",
+            file=sys.stderr,
+        )
     if season_started:
-        mp = load_moneypuck_season(season, refresh=refresh)
+        mp = load_moneypuck_season(season, refresh=mp_refresh)
     else:
         print(
             f"[data] no regular-season games before {slate_date}; "
@@ -718,7 +759,13 @@ def load_context(
             file=sys.stderr,
         )
         mp = pd.DataFrame(columns=MP_USECOLS)
-    en = load_en_goals(season, mp, refresh=refresh)
+    if season_started and not _mp_cache_is_fresh(season, slate_date):
+        latest = _mp_cache_max_date(season)
+        freshness.note(
+            f"MoneyPuck {season} заканчивается на {latest if latest is not None else 'пустом файле'}, "
+            f"для слайта {slate_date.isoformat()} нужны матчи по {asof.isoformat()}"
+        )
+    en = load_en_goals(season, mp, refresh=mp_refresh)
     priors = get_priors(season - 1, refresh=False)
     prev_mp = load_moneypuck_season(season - 1, refresh=False)
     goalies, injuries = _load_goalie_injury_ctx(

@@ -22,6 +22,7 @@ if str(_SCRIPTS) not in sys.path:
 
 import channel_format as fmt
 import evening_card
+import freshness
 import log_predictions
 import pred_log
 import public_tracking as trk
@@ -54,6 +55,22 @@ def maybe_sync_tracking(data_dir: Path, *, push: bool) -> None:
 def format_alert(slot: str, err: BaseException | str) -> str:
     detail = str(err).strip() or type(err).__name__
     return f"Пайплайн канала упал (BOT-3, {slot})\n{detail}"
+
+
+def format_stale_alert(slate_date: date, notes: list[str]) -> str:
+    lines = "\n".join(f"- {item}" for item in notes)
+    return f"Вечерний слайт {slate_date.isoformat()} собран по старому кэшу\n{lines}"
+
+
+def _alert_stale(slate_date: date, notes: list[str]) -> None:
+    if not notes:
+        return
+    text = format_stale_alert(slate_date, notes)
+    print(f"[alert] {text}", file=sys.stderr)
+    try:
+        send_alert(text)
+    except Exception as exc:
+        print(f"[alert] failed: {exc}", file=sys.stderr)
 
 
 def moscow_today(now: datetime | None = None) -> date:
@@ -132,24 +149,34 @@ def run_evening(
     skip_log: bool = False,
 ) -> int:
     run_log = run_log or log_predictions.run_log
+    notes: list[str] = []
     if skip_log:
         if pred_log.read_log(slate_date, data_dir=data_dir) is None:
             raise ValueError(f"no prediction log for {slate_date.isoformat()}")
         maybe_sync_tracking(data_dir, push=False)
     else:
+        freshness.arm()
         try:
-            run_log(slate_date, data_dir=data_dir)
-            maybe_sync_tracking(data_dir, push=False)
-        except Exception as exc:
-            existing = pred_log.read_log(slate_date, data_dir=data_dir)
-            if existing and existing.get("games"):
-                print(
-                    f"[channel] BOT-2 refresh failed ({exc}); using existing log",
-                    file=sys.stderr,
-                )
+            try:
+                run_log(slate_date, data_dir=data_dir)
                 maybe_sync_tracking(data_dir, push=False)
-            else:
-                raise
+            except Exception as exc:
+                existing = pred_log.read_log(slate_date, data_dir=data_dir)
+                if existing and existing.get("games"):
+                    print(
+                        f"[channel] BOT-2 refresh failed ({exc}); using existing log",
+                        file=sys.stderr,
+                    )
+                    freshness.note(
+                        f"модель на {slate_date.isoformat()} не пересчиталась ({exc}); "
+                        "в пост ушёл сохранённый лог"
+                    )
+                    maybe_sync_tracking(data_dir, push=False)
+                else:
+                    raise
+        finally:
+            notes = freshness.drain()
+    _alert_stale(slate_date, notes)
     games = pub.resolve_games(
         "evening",
         slate_date,

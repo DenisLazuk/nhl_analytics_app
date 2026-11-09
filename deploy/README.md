@@ -160,15 +160,18 @@ ssh root@104.238.27.218 'systemctl disable --now hockeynumbers-lineups.timer; sy
 
 `scripts/lineup_channel.py --post` тоже ничего не шлёт. Без `--post` скрипт по-прежнему печатает текст локально.
 
-**MoneyPuck на VPS:** с дата-центра часто приходит `403` на прямую загрузку CSV. Один раз скопируй кэш с ПК (не весь `data/`, только MP):
+**MoneyPuck на VPS:** с дата-центра приходит `403`. Файл качает домашний компьютер в **14:00** по Москве (задача «HockeyNumbers MoneyPuck») и кладёт на сервер два кэша текущего сезона: `mp_team_games_YYYY.csv` и `en_goals_YYYY.csv`. Вечерний таймер в 18:00 только читает их. Если копия не дошла, пост всё равно выходит по старому кэшу и приходит прежний алерт.
+
+Ключ `~/.ssh/hockeynumbers_moneypuck` без пароля. На сервере ему разрешена только команда `deploy/receive-moneypuck.sh`. Один раз из Git Bash:
 
 ```bash
-scp "/c/Users/denis/Software/NHL Analytics App/data/mp_team_games_2025.csv" root@104.238.27.218:/opt/hockeynumbers/data/
-scp "/c/Users/denis/Software/NHL Analytics App/data/en_goals_2025.csv" root@104.238.27.218:/opt/hockeynumbers/data/
-ssh root@104.238.27.218 'chown www-data:www-data /opt/hockeynumbers/data/mp_team_games_2025.csv /opt/hockeynumbers/data/en_goals_2025.csv'
+scp "/c/Users/denis/Software/NHL Analytics App/deploy/receive-moneypuck.sh" root@104.238.27.218:/opt/hockeynumbers/deploy/receive-moneypuck.sh
+ssh root@104.238.27.218 'chmod 755 /opt/hockeynumbers/deploy/receive-moneypuck.sh'
+PUB=$(cat "$HOME/.ssh/hockeynumbers_moneypuck.pub")
+ssh root@104.238.27.218 "grep -q hockeynumbers-moneypuck /root/.ssh/authorized_keys || echo 'command=\"/opt/hockeynumbers/deploy/receive-moneypuck.sh\",restrict $PUB' >> /root/.ssh/authorized_keys"
 ```
 
-После этого вечерний прогон использует локальный кэш, если сайт снова ответит 403. Если лог дня уже записан вручную: `pipeline_channel.py evening --skip-log --post`.
+Компьютер в 14:00 должен быть включён, сессия пользователя открыта. Лог: `data/moneypuck-refresh.log`. Ручной прогон: `python scripts/refresh_moneypuck_cache.py`.
 
 **BOT-3 закрыт, когда:** dry-run ок, один тест `--post` в личку (`publish_channel.py --to alert`) или в канал, оба таймера enabled, next elapse сегодня/завтра.
 

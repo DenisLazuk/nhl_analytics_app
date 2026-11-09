@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 import difflib
+import sys
 from datetime import date, timedelta
+
+import requests
+
+import freshness
 
 from .client import STATS_REST, get_json
 
@@ -23,6 +28,8 @@ def get_team_summary(
     date_from: str,
     date_to: str,
     standings: dict[str, dict],
+    *,
+    use_cache: bool = True,
 ) -> dict[str, dict]:
     """Team summary over regular-season games in [date_from, date_to]."""
     params = {
@@ -33,7 +40,15 @@ def get_team_summary(
             f"gameDate<='{date_to} 23:59:59' and gameDate>='{date_from}' and gameTypeId=2"
         ),
     }
-    d = get_json(f"{STATS_REST}/team/summary", params=params)
+    url = f"{STATS_REST}/team/summary"
+    try:
+        d = get_json(url, params=params, use_cache=use_cache)
+    except requests.RequestException as exc:
+        if use_cache:
+            raise
+        print(f"[data] team summary refresh failed ({exc}); using cache", file=sys.stderr)
+        freshness.note(f"статистика команд по {date_to} не обновилась, взята из кэша")
+        d = get_json(url, params=params)
     name_to_abbrev = {v["name"]: k for k, v in standings.items()}
     out = {}
     for row in d.get("data", []):
@@ -56,6 +71,18 @@ def get_team_summary(
     return out
 
 
+def _season_start(slate_date: date) -> str:
+    """1 September of the NHL season that contains the slate (not the previous calendar year)."""
+    year = slate_date.year if slate_date.month >= 9 else slate_date.year - 1
+    return f"{year}-09-01"
+
+
 def get_team_summary_asof(slate_date: date, standings: dict[str, dict]) -> dict[str, dict]:
-    cutoff = (slate_date - timedelta(days=1)).isoformat()
-    return get_team_summary(f"{slate_date.year - 1}-09-01", cutoff, standings)
+    cutoff_date = slate_date - timedelta(days=1)
+    live = cutoff_date >= date.today() - timedelta(days=1)
+    return get_team_summary(
+        _season_start(slate_date),
+        cutoff_date.isoformat(),
+        standings,
+        use_cache=not live,
+    )

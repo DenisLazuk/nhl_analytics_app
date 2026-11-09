@@ -16,6 +16,7 @@ data/preds/*.json
 data/preds/predictions.csv
 data/lineups/
 data/channel/
+data/moneypuck-refresh.log
 
 .venv/
 

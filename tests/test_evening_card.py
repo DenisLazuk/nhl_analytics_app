@@ -16,7 +16,7 @@ def test_caption_preseason_mark():
     assert "матчи топ-6" in text
 
 
-def test_card_puts_home_on_the_left_and_names_goal_diff():
+def test_card_keeps_home_numbers_and_names_goal_diff():
     game = {
         "home": "TBL",
         "away": "WSH",
@@ -33,7 +33,7 @@ def test_card_puts_home_on_the_left_and_names_goal_diff():
     assert (block["p_home"], block["p_away"]) == (55, 45)
     assert ("5 на 5, сезон", "54,2%", "50,0%") in block["rows"]
     assert ("форма, 10 матчей", "5-5-0", "8-2-0") in block["rows"]
-    assert any("Кэпиталз" in note and "3,34" in note for note in block["notes"])
+    assert ("разница шайб", "—", "3,34 / 2,65") in block["rows"]
 
 
 def test_card_assigns_away_favorite_and_special_teams():
@@ -67,10 +67,36 @@ def test_card_assigns_away_favorite_and_special_teams():
     assert (ottawa["p_home"], ottawa["p_away"]) == (41, 59)
     assert ("5 на 5, сезон", "45,3%", "56,0%") in ottawa["rows"]
     wild = blocks[0]
-    assert any("Уайлд" in note and "25,2%" in note and "79,8%" in note for note in wild["notes"])
+    assert ("спецбригады", "бол. 25,2%\nмен. 79,8%", "—") in wild["rows"]
     pens = blocks[2]
     assert ("5 на 5, 10 матчей", "52,4%", "42,4%") in pens["rows"]
     assert ("форма, 10 матчей", "6-4-0", "7-3-0") in pens["rows"]
+
+
+def test_subtitle_puts_home_on_the_right_like_the_nhl_sheet():
+    text = card.card_subtitle()
+    assert text == "Гости слева, хозяева справа — как в протоколе НХЛ."
+    assert "Крупная цифра" not in text
+
+
+def test_factors_are_numbered_in_model_order():
+    game = {
+        "home": "TBL",
+        "away": "WSH",
+        "p_home": 0.55,
+        "why": [
+            "TBL stronger 5v5 xG (54.2% vs 50.0% season)",
+            "WSH better EN-adjusted goal differential (3.34 GF / 2.65 GA per game)",
+            "WSH hotter form (8-2-0 vs 5-5-0 last 10)",
+        ],
+    }
+    factors = card.card_blocks([game])[0]["factors"]
+    assert [item["n"] for item in factors] == [1, 2, 3]
+    assert factors[0]["label"] == "1) 5 на 5, сезон"
+    assert factors[1]["label"] == "2) разница шайб"
+    assert factors[1]["home"] == "—"
+    assert factors[1]["away"] == "3,34 / 2,65"
+    assert factors[2]["label"] == "3) форма, 10 матчей"
 
 
 def test_render_writes_png(tmp_path: Path):

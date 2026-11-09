@@ -70,7 +70,7 @@ def test_away_win_is_a_miss_for_the_home_pick():
         return {"home_score": 1, "away_score": 2, "state": "OFF"}
 
     row = trk.build_tracking_row(pred, existing=None, get_result=final)
-    assert row["факт"] == "1–2"
+    assert row["факт"] == "2–1"
     assert row["hit_miss"] == "нет"
 
 
@@ -115,7 +115,7 @@ def test_result_from_db_replaces_a_live_tie(tmp_path: Path, monkeypatch):
 
 def test_result_hit_miss():
     fact, hit = trk.result_labels("WSH", "PHI", 4, 3, "WSH")
-    assert fact == "4–3"
+    assert fact == "3–4"
     assert hit == "да"
     fact, hit = trk.result_labels("WSH", "PHI", 2, 5, "WSH")
     assert hit == "нет"
@@ -147,4 +147,4 @@ def test_sync_from_predictions(tmp_path: Path):
     assert report.resolved == 1
     rows = trk.read_tracking(report.path)
     assert rows[0]["hit_miss"] == "да"
-    assert rows[0]["факт"] == "4–3"
+    assert rows[0]["факт"] == "3–4"

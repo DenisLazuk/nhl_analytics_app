@@ -1,6 +1,10 @@
-from datetime import date
+from datetime import date, timedelta
 
+import requests
+
+import freshness
 from nhl_api.schedule import get_schedule, rolling_form
+from nhl_api.team_stats import get_team_summary_asof
 
 
 def test_get_schedule_parses_scoreboard(monkeypatch):
@@ -169,3 +173,85 @@ def test_rolling_form_skips_tonight_and_preseason(monkeypatch):
     record, pts = rolling_form("TOR", date(2026, 10, 1))
     assert record == "1-0-0"
     assert pts == 1.0
+
+
+def test_rolling_form_refetches_when_current_season_cache_is_behind(monkeypatch):
+    stale = [_club_game(1, "2026-10-18", "FLA", "CHI", 4, 1)]
+    live = stale + [
+        _club_game(2, "2026-10-21", "CHI", "FLA", 3, 1),
+        _club_game(3, "2026-10-22", "TBL", "FLA", 2, 1),
+    ]
+    calls: list[tuple[str, bool]] = []
+
+    def fake(url, use_cache=True):
+        calls.append((url, use_cache))
+        if "20252026" in url:
+            return {"games": []}
+        return {"games": stale if use_cache else live}
+
+    monkeypatch.setattr("nhl_api.schedule.get_json", fake)
+    record, pts = rolling_form("FLA", date(2026, 10, 25))
+    assert record == "1-2-0"
+    assert pts == 1 / 3
+    current = [use_cache for url, use_cache in calls if "20262027" in url]
+    previous = [use_cache for url, use_cache in calls if "20252026" in url]
+    assert current == [True, False]
+    assert previous == [True]
+
+
+def test_rolling_form_keeps_fresh_current_season_cache(monkeypatch):
+    fresh = [_club_game(1, "2026-10-24", "FLA", "CHI", 2, 1)]
+    calls: list[tuple[str, bool]] = []
+
+    def fake(url, use_cache=True):
+        calls.append((url, use_cache))
+        if "20262027" in url:
+            return {"games": fresh}
+        return {"games": []}
+
+    monkeypatch.setattr("nhl_api.schedule.get_json", fake)
+    record, _pts = rolling_form("FLA", date(2026, 10, 25))
+    assert record == "1-0-0"
+    current = [use_cache for url, use_cache in calls if "20262027" in url]
+    assert current == [True]
+
+
+def test_rolling_form_keeps_cache_when_refresh_fails(monkeypatch):
+    stale = [_club_game(1, "2026-10-18", "FLA", "CHI", 4, 1)]
+
+    def fake(url, use_cache=True):
+        if "20252026" in url:
+            return {"games": []}
+        if not use_cache:
+            raise requests.HTTPError("403")
+        return {"games": stale}
+
+    monkeypatch.setattr("nhl_api.schedule.get_json", fake)
+    freshness.arm()
+    try:
+        record, _pts = rolling_form("FLA", date(2026, 10, 25))
+    finally:
+        notes = freshness.drain()
+    assert record == "1-0-0"
+    assert notes == ["расписание FLA 2026 не обновилось, форма взята из кэша"]
+
+
+def test_team_summary_asof_starts_at_current_season(monkeypatch):
+    seen: dict = {}
+
+    def fake(date_from, date_to, standings, use_cache=True):
+        seen["from"] = date_from
+        seen["to"] = date_to
+        seen["cache"] = use_cache
+        return {}
+
+    monkeypatch.setattr("nhl_api.team_stats.get_team_summary", fake)
+    get_team_summary_asof(date(2026, 10, 25), {})
+    assert seen["from"] == "2026-09-01"
+    assert seen["to"] == "2026-10-24"
+    assert seen["cache"] is (date(2026, 10, 24) < date.today() - timedelta(days=1))
+
+    get_team_summary_asof(date(2026, 3, 31), {})
+    assert seen["from"] == "2025-09-01"
+    assert seen["to"] == "2026-03-30"
+    assert seen["cache"] is (date(2026, 3, 30) < date.today() - timedelta(days=1))

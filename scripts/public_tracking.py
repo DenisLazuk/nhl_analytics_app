@@ -100,7 +100,8 @@ def result_labels(
 ) -> tuple[str, str]:
     if home_score is None or away_score is None:
         return "", "ожидание"
-    score = f"{home_score}–{away_score}"
+    # Тот же порядок, что в колонке «матч» и в протоколе НХЛ: гости слева.
+    score = f"{away_score}–{home_score}"
     winner = _winner(home, away, home_score, away_score)
     if not winner:
         return score, "—"

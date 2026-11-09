@@ -27,6 +27,9 @@ if [[ ! -f "$APP_DIR/scripts/waitlist_server.py" ]]; then
 fi
 
 bash "$APP_DIR/deploy/fix-data-perms.sh"
+if [[ -f "$APP_DIR/deploy/receive-moneypuck.sh" ]]; then
+  chmod 755 "$APP_DIR/deploy/receive-moneypuck.sh"
+fi
 
 if [[ ! -x "$APP_DIR/.venv/bin/python" ]]; then
   python3 -m venv "$APP_DIR/.venv"

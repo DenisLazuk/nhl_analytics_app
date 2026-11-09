@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
-from datetime import date
+import sys
+from datetime import date, timedelta
+
+import requests
+
+import freshness
 
 from .client import API_WEB, get_json
 
@@ -31,7 +36,17 @@ def add_motivation(standings: dict[str, dict]) -> None:
 
 def get_standings(asof: date) -> dict[str, dict]:
     """Standings after all games of `asof`, with playoff-race motivation."""
-    d = get_json(f"{API_WEB}/standings/{asof.isoformat()}")
+    url = f"{API_WEB}/standings/{asof.isoformat()}"
+    # Yesterday can still be incomplete in a snapshot taken during the day.
+    if asof >= date.today() - timedelta(days=1):
+        try:
+            d = get_json(url, use_cache=False)
+        except requests.RequestException as exc:
+            print(f"[data] standings {asof} refresh failed ({exc}); using cache", file=sys.stderr)
+            freshness.note(f"таблица на {asof.isoformat()} не обновилась, взята из кэша")
+            d = get_json(url)
+    else:
+        d = get_json(url)
     out = {}
     for row in d.get("standings", []):
         abbrev = row["teamAbbrev"]["default"]

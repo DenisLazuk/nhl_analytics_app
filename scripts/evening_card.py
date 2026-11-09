@@ -1,4 +1,4 @@
-"""Evening top-6 card: home on the left, model percent in large type.
+"""Evening top-6 card: away on the left, home on the right, model percent in large type.
 
 Replaces the monospace «показатель / цифры» block in the 18:00 post.
 """
@@ -31,6 +31,9 @@ from wp_style import (
 
 DPI = 160
 WIDTH_PX = 1280
+X_AWAY = 0.48
+X_HOME = 0.82
+_EMPTY = "—"
 _ROW_ORDER = {
     "5 на 5, сезон": 0,
     "5 на 5, 10 матчей": 1,
@@ -39,6 +42,7 @@ _ROW_ORDER = {
 _RE_FORM_ROW = re.compile(r"^(.+) мощнее в последних 10 матчах \((\d+-\d+-\d+) против (\d+-\d+-\d+)\)$")
 _RE_GDIFF_ROW = re.compile(r"^(.+) лучше по разнице шайб \((.+) забитых / (.+) пропущенных за матч\)$")
 _RE_SPECIAL_ROW = re.compile(r"^спецбригады — (.+) сильнее \(большинство (.+), меньшинство (.+)\)$")
+_RE_SAVE_ROW = re.compile(r"^надежность вратарей — (.+) лучше$")
 
 
 def evening_caption(n_games: int, *, preseason: bool = False) -> str:
@@ -69,6 +73,13 @@ def _columns(team_name: str, left: str, right: str, home: str, away: str) -> tup
     return None
 
 
+def _one_side(label: str, team: str, value: str, home: str, away: str) -> tuple[str, str, str] | None:
+    pair = _columns(team, value, _EMPTY, home, away)
+    if pair is None:
+        return None
+    return label, pair[0], pair[1]
+
+
 def _split_factor(text: str, home: str, away: str) -> tuple[tuple[str, str, str] | None, str]:
     """Return a home/away row, or a full-width note. Empty note means skip."""
     matched = fmt._RE_ROW_SEASON.match(text)
@@ -89,11 +100,20 @@ def _split_factor(text: str, home: str, away: str) -> tuple[tuple[str, str, str]
     matched = _RE_GDIFF_ROW.match(text)
     if matched:
         team, scored, allowed = matched.groups()
-        return None, f"Разница шайб: {team}, {scored} забитых / {allowed} пропущенных за матч"
+        row = _one_side("разница шайб", team, f"{scored} / {allowed}", home, away)
+        if row:
+            return row, ""
     matched = _RE_SPECIAL_ROW.match(text)
     if matched:
         team, pp, pk = matched.groups()
-        return None, f"Спецбригады: {team}, большинство {pp}, меньшинство {pk}"
+        row = _one_side("спецбригады", team, f"бол. {pp}\nмен. {pk}", home, away)
+        if row:
+            return row, ""
+    matched = _RE_SAVE_ROW.match(text)
+    if matched:
+        row = _one_side("вратари", matched.group(1), "лучше", home, away)
+        if row:
+            return row, ""
     return None, text
 
 
@@ -114,6 +134,7 @@ def card_blocks(games: list[dict[str, Any]]) -> list[dict[str, Any]]:
         rows.sort(key=lambda item: _ROW_ORDER.get(item[0], 9))
         if not rows and not notes:
             notes.append(fmt.WATCH_DEFAULT)
+        factors = _numbered_factors(fmt._watch_parts(game), home, away)
         p_home = p_away = None
         if pair is not None:
             p_home = round(pair[0] * 100)
@@ -126,22 +147,58 @@ def card_blocks(games: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "p_away": p_away,
                 "rows": rows,
                 "notes": notes,
+                "factors": factors,
             }
         )
     return blocks
+
+
+def _numbered_factors(parts: list[str], home: str, away: str) -> list[dict[str, Any]]:
+    """Key factors in model order: 1, 2, 3."""
+    factors: list[dict[str, Any]] = []
+    for part in parts:
+        row, note = _split_factor(part, home, away)
+        number = len(factors) + 1
+        if row:
+            label, home_value, away_value = row
+            factors.append(
+                {
+                    "n": number,
+                    "kind": "row",
+                    "label": f"{number}) {label}",
+                    "home": home_value,
+                    "away": away_value,
+                }
+            )
+        elif note:
+            factors.append({"n": number, "kind": "note", "text": f"{number}) {note}"})
+    if not factors:
+        factors.append({"n": 1, "kind": "note", "text": f"1) {fmt.WATCH_DEFAULT}"})
+    return factors
 
 
 def _note_lines(note: str) -> list[str]:
     return textwrap.wrap(note, width=68) or [note]
 
 
+def _cell_lines(value: str) -> list[str]:
+    return value.split("\n") if value else [_EMPTY]
+
+
+def _row_px(factor: dict[str, Any]) -> int:
+    if factor["kind"] != "row":
+        return 32 * len(_note_lines(factor["text"]))
+    lines = max(len(_cell_lines(factor["home"])), len(_cell_lines(factor["away"])))
+    return 20 + 28 * lines
+
+
 def _block_px(game: dict[str, Any]) -> int:
     height = 46
     if game["p_home"] is not None:
         height += 62
-    height += 40 * len(game["rows"])
-    height += sum(32 * len(_note_lines(note)) for note in game["notes"])
-    return height + 36
+    height += 28
+    height += sum(_row_px(factor) for factor in game["factors"])
+    return height + 28
 
 
 def _height_px(blocks: list[dict[str, Any]]) -> int:
@@ -163,6 +220,10 @@ def _rule(fig, y: float, *, color: str, height: float) -> None:
     )
 
 
+def card_subtitle() -> str:
+    return "Гости слева, хозяева справа — как в протоколе НХЛ."
+
+
 def render_evening_card(games: list[dict[str, Any]], dest: Path) -> Path:
     blocks = card_blocks(games)
     if not blocks:
@@ -176,10 +237,7 @@ def render_evening_card(games: list[dict[str, Any]], dest: Path) -> Path:
     def fy(px: float) -> float:
         return px / height_px
 
-    has_model = any(game["p_home"] is not None for game in blocks)
-    subtitle = "Хозяева слева."
-    if has_model:
-        subtitle = "Хозяева слева. Крупная цифра — ориентир модели."
+    subtitle = card_subtitle()
 
     _rule(fig, fy(height_px - 22), color=WP_INK, height=2 / height_px)
     fig.text(
@@ -213,16 +271,7 @@ def render_evening_card(games: list[dict[str, Any]], dest: Path) -> Path:
         home_leads = p_home is not None and p_away is not None and p_home > p_away
         away_leads = p_home is not None and p_away is not None and p_away > p_home
         fig.text(
-            0.48,
-            fy(y),
-            game["home"],
-            fontproperties=_serif_prop(16, "bold"),
-            color=WP_BLUE if home_leads else WP_INK,
-            ha="center",
-            va="top",
-        )
-        fig.text(
-            0.82,
+            X_AWAY,
             fy(y),
             game["away"],
             fontproperties=_serif_prop(16, "bold"),
@@ -230,19 +279,19 @@ def render_evening_card(games: list[dict[str, Any]], dest: Path) -> Path:
             ha="center",
             va="top",
         )
+        fig.text(
+            X_HOME,
+            fy(y),
+            game["home"],
+            fontproperties=_serif_prop(16, "bold"),
+            color=WP_BLUE if home_leads else WP_INK,
+            ha="center",
+            va="top",
+        )
         y -= 46
         if p_home is not None and p_away is not None:
             fig.text(
-                0.48,
-                fy(y),
-                f"{p_home}%",
-                fontproperties=_serif_prop(22, "bold"),
-                color=WP_BLUE if home_leads else WP_INK,
-                ha="center",
-                va="top",
-            )
-            fig.text(
-                0.82,
+                X_AWAY,
                 fy(y),
                 f"{p_away}%",
                 fontproperties=_serif_prop(22, "bold"),
@@ -250,33 +299,68 @@ def render_evening_card(games: list[dict[str, Any]], dest: Path) -> Path:
                 ha="center",
                 va="top",
             )
+            fig.text(
+                X_HOME,
+                fy(y),
+                f"{p_home}%",
+                fontproperties=_serif_prop(22, "bold"),
+                color=WP_BLUE if home_leads else WP_INK,
+                ha="center",
+                va="top",
+            )
             y -= 62
-        for label, home_value, away_value in game["rows"]:
-            fig.text(0.07, fy(y), label, fontproperties=_sans_prop(11), color=WP_MUTED, ha="left", va="top")
-            fig.text(
-                0.48,
-                fy(y),
-                home_value,
-                fontproperties=_sans_prop(13, "bold"),
-                color=WP_INK,
-                ha="center",
-                va="top",
-            )
-            fig.text(
-                0.82,
-                fy(y),
-                away_value,
-                fontproperties=_sans_prop(13, "bold"),
-                color=WP_INK,
-                ha="center",
-                va="top",
-            )
-            y -= 40
-        for note in game["notes"]:
-            for line in _note_lines(note):
-                fig.text(0.07, fy(y), line, fontproperties=_sans_prop(11), color=WP_BODY, ha="left", va="top")
-                y -= 32
-        y -= 10
+        fig.text(
+            0.07,
+            fy(y),
+            "Ключевые факторы",
+            fontproperties=_sans_prop(11, "bold"),
+            color=WP_MUTED,
+            ha="left",
+            va="top",
+        )
+        y -= 22
+        _rule(fig, fy(y), color=WP_RULE, height=1 / height_px)
+        y -= 16
+        for factor in game["factors"]:
+            if factor["kind"] == "row":
+                away_lines = _cell_lines(factor["away"])
+                home_lines = _cell_lines(factor["home"])
+                fig.text(
+                    0.07,
+                    fy(y),
+                    factor["label"],
+                    fontproperties=_sans_prop(11),
+                    color=WP_MUTED,
+                    ha="left",
+                    va="top",
+                )
+                for index, line in enumerate(away_lines):
+                    fig.text(
+                        X_AWAY,
+                        fy(y - 28 * index),
+                        line,
+                        fontproperties=_sans_prop(12, "bold"),
+                        color=WP_MUTED if line == _EMPTY else WP_INK,
+                        ha="center",
+                        va="top",
+                    )
+                for index, line in enumerate(home_lines):
+                    fig.text(
+                        X_HOME,
+                        fy(y - 28 * index),
+                        line,
+                        fontproperties=_sans_prop(12, "bold"),
+                        color=WP_MUTED if line == _EMPTY else WP_INK,
+                        ha="center",
+                        va="top",
+                    )
+                y -= _row_px(factor)
+            else:
+                for line in _note_lines(factor["text"]):
+                    fig.text(0.07, fy(y), line, fontproperties=_sans_prop(11), color=WP_BODY, ha="left", va="top")
+                    y -= 32
+            _rule(fig, fy(y + 6), color=WP_RULE, height=1 / height_px)
+        y -= 8
         _rule(fig, fy(y), color=WP_RULE, height=1.2 / height_px)
         y -= 32
 
