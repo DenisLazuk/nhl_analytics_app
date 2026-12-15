@@ -2,7 +2,7 @@
 
 Русскоязычная аналитика НХЛ: канал [t.me/hockey_v_cifrah](https://t.me/hockey_v_cifrah).
 
-Репозиторий **приватный**.
+Репозиторий **открытый**.
 
 ## Карта проекта
 
@@ -12,7 +12,6 @@
 - Данные и локальные кэши: [`data/`](data/)
 - Канал и контент: [`content/channel/`](content/channel/)
 - Привлечение аудитории: [`content/acquisition/`](content/acquisition/)
-- Статьи о налогах НХЛ: [`content/articles/nhl-taxes/`](content/articles/nhl-taxes/)
 - Лендинг и лист ожидания бота: [`web/`](web/)
 - Бюджет и расходы: [`docs/operations/Расходы.xlsx`](docs/operations/Расходы.xlsx)
 
