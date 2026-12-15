@@ -180,7 +180,7 @@ def ref_cover_card() -> Path:
     fig.text(
         0.08,
         0.48,
-        "Счёт · ключевые метрики · справедливость\nночных матчей по топ-6 команд",
+        "Счёт · ключевые метрики · справедливость\nночных матчей по топ-7 команд",
         fontproperties=_sans_prop(14),
         color=WSJ_INK,
         ha="left",
@@ -279,8 +279,8 @@ def ref_hero_number() -> Path:
 def ref_chart_snippet() -> Path:
     """Horizontal bar chart — WSJ data ink style."""
     apply_rc()
-    teams = ["WSH", "MIN", "TBL", "TOR", "CHI", "PIT"]
-    xg_diff = [0.8, 0.3, 1.1, -0.2, -0.6, 0.5]
+    teams = ["WSH", "MIN", "TBL", "TOR", "CHI", "PIT", "MTL"]
+    xg_diff = [0.8, 0.3, 1.1, -0.2, -0.6, 0.5, 0.4]
 
     fig, ax = plt.subplots(figsize=(12.8, 9.6))
     colors = [WSJ_ACCENT if v >= 0 else WSJ_MUTED for v in xg_diff]
@@ -638,7 +638,7 @@ def ref_ch13_xg_scheme() -> Path:
 
 
 def ref_ch14_top6_series_intro() -> Path:
-    """Cover for CH-14 intro post: six clubs, emblems only."""
+    """Cover for the slate intro: channel clubs, emblems only."""
     apply_rc()
     fig = plt.figure(figsize=(1280 / DPI, 1280 / DPI))
     fig.patch.set_facecolor(WSJ_NEWSPRINT)
@@ -666,7 +666,7 @@ def ref_ch14_top6_series_intro() -> Path:
     fig.text(
         0.07,
         0.705,
-        "Шесть клубов — наш фокус",
+        "Семь клубов — наш фокус",
         fontproperties=_serif_prop(22, "bold"),
         color=WSJ_ACCENT,
         ha="left",
@@ -674,10 +674,10 @@ def ref_ch14_top6_series_intro() -> Path:
     )
     draw_hairline(fig, y=0.655, color=WSJ_RULE, height=0.002, x0=0.07, width=0.86)
 
-    teams = ["WSH", "MIN", "TBL", "TOR", "CHI", "PIT"]
+    teams = ["WSH", "MIN", "TBL", "TOR", "CHI", "PIT", "MTL"]
     n = len(teams)
-    box_w = 0.128
-    gap = 0.016
+    gap = 0.012
+    box_w = (0.86 - (n - 1) * gap) / n
     total_w = n * box_w + (n - 1) * gap
     x0 = 0.07 + (0.86 - total_w) / 2
     box_y = 0.36

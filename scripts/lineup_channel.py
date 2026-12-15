@@ -3,7 +3,7 @@
 В канал не отправляются с 11.10.2026: `--post` выходит сразу и ничего не шлёт.
 Таймер на сервере нужно выключить отдельно, см. deploy/README.md.
 
-Группа по времени старта: матчи топ-6 с разрывом не больше 2 часов уходят одним
+Группа по времени старта: матчи топ-7 с разрывом не больше 2 часов уходят одним
 сообщением, когда звенья есть у каждого в группе. Следующая группа не ждёт предыдущую.
 Повторный запуск не шлёт уже отправленные матчи.
 """
@@ -451,7 +451,7 @@ def _clock(game: dict[str, Any]) -> str:
 def run(slate: date, *, data_dir: Path, post: bool, target: str) -> int:
     games = focus_games(slate)
     if not games:
-        print("нет матчей топ-6 — составы не отправляем")
+        print("нет матчей топ-7 — составы не отправляем")
         return 0
     lineups = fetch_lineups(slate, games)
     clubs = {side for game in games for side in (game["home"], game["away"])}
@@ -489,7 +489,7 @@ def run(slate: date, *, data_dir: Path, post: bool, target: str) -> int:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Составы топ-6 из превью NHL.com")
+    parser = argparse.ArgumentParser(description="Составы топ-7 из превью NHL.com")
     parser.add_argument("--date", help="дата табло NHL YYYY-MM-DD (по умолчанию сегодня в Нью-Йорке)")
     parser.add_argument("--post", action="store_true", help="отправить; без флага — только текст")
     parser.add_argument("--to", choices=("alert", "channel"), default="alert")

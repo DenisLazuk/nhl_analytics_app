@@ -79,6 +79,8 @@ def normalize_game(game: dict[str, Any]) -> dict[str, Any]:
 
 
 def _csv_row(slate_date: date, game: dict[str, Any]) -> dict[str, str]:
+    # Column name stays top6 so the public sheet schema does not change.
+    # From 2026-11-21 the flag is the seven-team slate, including MTL.
     top6 = game["home"] in TOP6 or game["away"] in TOP6
     total = game.get("total_goals")
     return {

@@ -45,7 +45,7 @@ RNG = 42
 OUT_DIR = DATA_DIR / "sims"
 ADJUSTMENTS = DATA_DIR / "offseason_2026" / "adjustments.csv"
 TEAM_AGES = OUT_DIR / "team_ages_2025.csv"  # из backtest_age.py
-TOP6 = ("WSH", "MIN", "TBL", "TOR", "CHI", "PIT")
+TOP6 = ("WSH", "MIN", "TBL", "TOR", "CHI", "PIT", "MTL")
 
 
 def apply_age(priors: dict[str, dict], k: float) -> dict[str, float]:

@@ -51,11 +51,13 @@ TOR_WSH = {
 
 
 def test_filter_drops_non_top6():
-    kept = fmt.filter_top6([VAN_EDM, WSH_PHI, MIN_COL])
+    mtl = {"home": "MTL", "away": "BOS"}
+    kept = fmt.filter_top6([VAN_EDM, WSH_PHI, MIN_COL, mtl])
     pairs = {(g["home"], g["away"]) for g in kept}
     assert ("EDM", "VAN") not in pairs
     assert ("WSH", "PHI") in pairs
     assert ("COL", "MIN") in pairs
+    assert ("MTL", "BOS") in pairs
 
 
 def test_filter_orders_anchors_first():
@@ -162,10 +164,10 @@ def test_evening_watch_table_names_the_metric():
     }
     text = fmt.format_evening([game])
     assert (
-        "показатель            цифры\n"
-        "5 на 5, сезон         Мамонт 52,6%, соперник 42,3%\n"
-        "разница шайб          3,12 забитых / 2,78 пропущенных\n"
-        "5 на 5, последние 10  Мамонт 52,3%, соперник 38,3%"
+        "показатель                  цифры\n"
+        "xG% 5-на-5                  Мамонт 52,6%, соперник 42,3%\n"
+        "Голы за матч/оценка модели  3,12 / 2,78\n"
+        "5 на 5, последние 10        Мамонт 52,3%, соперник 38,3%"
     ) in text
 
 
@@ -216,7 +218,7 @@ def test_why_ru_model_factors_stay_russian():
         "WSH better EN-adjusted goal differential (2.97 GF / 2.73 GA per game)":
             "Кэпиталз лучше по разнице шайб (2,97 забитых / 2,73 пропущенных за матч)",
         "BUF hotter form (6-3-1 vs 5-5-0 last 10)":
-            "Сейбрз мощнее в последних 10 матчах (6-3-1 против 5-5-0)",
+            "Баффало мощнее в последних 10 матчах (6-3-1 против 5-5-0)",
         "PHI on back-to-back": "Флайерз играют второй день подряд",
         "TBL better special teams (PP 22.1% / PK 81.3%)":
             "спецбригады — Лайтнинг сильнее (большинство 22,1%, меньшинство 81,3%)",
@@ -340,7 +342,7 @@ def test_main_preseason_prints_mark(tmp_path, capsys):
     assert code == 0
     out = capsys.readouterr().out
     assert out.startswith(fmt.PRESEASON_MARK)
-    assert "матч топ-6" in out
+    assert "матч топ-7" in out
 
 
 def test_main_post_uses_channel_chat_id(tmp_path, monkeypatch):

@@ -28,6 +28,14 @@ scp -r "/c/Users/denis/Software/NHL Analytics App/deploy" root@104.238.27.218:/o
 scp "/c/Users/denis/Software/NHL Analytics App/.env.example" root@104.238.27.218:/opt/hockeynumbers/
 ```
 
+После **`scp scripts/`** обязательно права для `www-data` (иначе вечерний timer: `Permission denied` на `pipeline_channel.py`, см. журнал **07.12**):
+
+```bash
+bash "/c/Users/denis/Software/NHL Analytics App/deploy/push-scripts.sh"
+```
+
+Или вручную: `scp deploy/fix-data-perms.sh` → `ssh … 'bash /opt/hockeynumbers/deploy/fix-data-perms.sh'`.
+
 Не копировать `data/` с ПК — затрёте waitlist и локальную БД сервера.
 
 ## Обновить только сайт (web + IndexNow)
@@ -172,6 +180,24 @@ ssh root@104.238.27.218 "grep -q hockeynumbers-moneypuck /root/.ssh/authorized_k
 ```
 
 Компьютер в 14:00 должен быть включён, сессия пользователя открыта. Лог: `data/moneypuck-refresh.log`. Ручной прогон: `python scripts/refresh_moneypuck_cache.py`.
+
+С конца октября Cloudflare отдаёт `403` и скрипту с домашнего адреса, браузер проходит. Тогда до 18:00 открыть в Edge [moneypuck.com/data.htm](https://moneypuck.com/data.htm), скачать в «Загрузки» [`all_teams.csv`](https://moneypuck.com/moneypuck/playerData/careers/gameByGame/all_teams.csv) и [`shots_2026.zip`](https://moneypuck.com/moneypuck/playerData/shots/shots_2026.zip) и запустить:
+
+```bash
+python scripts/refresh_moneypuck_cache.py --from-downloads
+```
+
+Скрипт берёт самые свежие копии (в том числе `all_teams (1).csv`), собирает оба кэша, отправляет их на сервер и пишет в тот же лог. Отказывается и оставляет старый кэш, если `all_teams.csv` старше кэша или в архиве бросков нет каких-то матчей. Другая папка: `--from-downloads D:\path`. Без отправки: `--no-push`.
+
+На VPS модель читает **только** `data/mp_team_games_2026.csv` и `data/en_goals_2026.csv` (не сырой `all_teams.csv`). Поле `gameDate` в первом файле должно доходить до **вчерашнего дня слайта** (для **2026-12-08** — минимум **20261207**). Сырой `scp all_teams.csv` в `data/` кэш не обновляет.
+
+Проверка на сервере:
+
+```bash
+ssh root@104.238.27.218 '/opt/hockeynumbers/.venv/bin/python -c "import pandas as pd;p=\"/opt/hockeynumbers/data/mp_team_games_2026.csv\";d=pd.read_csv(p,usecols=[\"gameDate\"]);print(int(d.max()))"'
+```
+
+Если на ПК в `data/mp_team_games_2026.csv` дата новее, а на VPS всё ещё **20261204** — push не сработал (`data/moneypuck-refresh.log`: `pushed` / `push failed`). Если везде **20261204** — в «Загрузках» старый `all_teams (N).csv`; скачайте пару с MoneyPuck заново.
 
 **BOT-3 закрыт, когда:** dry-run ок, один тест `--post` в личку (`publish_channel.py --to alert`) или в канал, оба таймера enabled, next elapse сегодня/завтра.
 

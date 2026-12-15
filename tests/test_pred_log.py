@@ -127,3 +127,34 @@ def test_log_predictions_cli_writes_full_slate(tmp_path: Path):
     evening = fmt.format_evening(fmt.filter_top6(payload["games"]))
     assert "VAN" not in evening
     assert "<b>Вашингтон</b> принимает Филадельфию" in evening
+
+
+def test_log_marks_montreal_in_slate_column():
+    mtl = pred_log._csv_row(
+        DAY,
+        {
+            "home": "MTL",
+            "away": "BOS",
+            "p_home": 0.52,
+            "p_away": 0.48,
+            "total_goals": 6.0,
+            "confidence": "medium",
+            "why": ["xG"],
+            "lean": "MTL",
+        },
+    )
+    other = pred_log._csv_row(
+        DAY,
+        {
+            "home": "EDM",
+            "away": "VAN",
+            "p_home": 0.52,
+            "p_away": 0.48,
+            "total_goals": 6.0,
+            "confidence": "medium",
+            "why": ["xG"],
+            "lean": "EDM",
+        },
+    )
+    assert mtl["top6"] == "1"
+    assert other["top6"] == "0"

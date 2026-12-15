@@ -7,6 +7,10 @@
 data/api_cache/
 data/mp_team_games_*.csv
 data/en_goals_*.csv
+data/shots_*.zip
+data/all_teams.csv
+data/lines.csv
+data/202*.csv
 data/waitlist/signups.csv
 data/nhl.db
 data/manual/projected_goalies.csv
@@ -20,14 +24,23 @@ data/moneypuck-refresh.log
 
 .venv/
 
+__pycache__/
+*.py[cod]
+
 .ruff_cache/
 .pytest_cache/
 *.egg-info/
+
+# контент: исходники и рендеры остаются локально
+**/work/
+*.mp4
+*.mov
 
 
 # OS / editor
 .DS_Store
 Thumbs.db
+~$*
 .idea/
 .vscode/
 .cursor/

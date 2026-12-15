@@ -11,8 +11,16 @@ fi
 
 APP_DIR="${APP_DIR:-/opt/hockeynumbers}"
 DATA_DIR="$APP_DIR/data"
+SCRIPTS_DIR="$APP_DIR/scripts"
 
-mkdir -p "$DATA_DIR/waitlist" "$DATA_DIR/backups" "$DATA_DIR/api_cache" "$DATA_DIR/lineups"
+# scp from Windows leaves scripts/ root-only → www-data cannot run pipeline_channel.py
+if [[ -d "$SCRIPTS_DIR" ]]; then
+  chown -R root:www-data "$SCRIPTS_DIR"
+  find "$SCRIPTS_DIR" -type d -exec chmod 2750 {} +
+  find "$SCRIPTS_DIR" -type f -exec chmod 640 {} +
+fi
+
+mkdir -p "$DATA_DIR/waitlist" "$DATA_DIR/backups" "$DATA_DIR/api_cache" "$DATA_DIR/lineups" "$DATA_DIR/mplconfig" "$DATA_DIR/channel" "$DATA_DIR/preds"
 chown -R www-data:www-data "$DATA_DIR"
 chmod 750 "$DATA_DIR/waitlist"
 chmod u+rwX "$DATA_DIR" "$DATA_DIR/backups" "$DATA_DIR/api_cache"

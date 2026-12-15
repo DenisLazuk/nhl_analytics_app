@@ -15,9 +15,9 @@
 - Not betting tips, not financial advice, 18+
 
 ## What it does
-Russian-speaking NHL fans in Moscow wake up after North American games. The channel explains the overnight score in 1-2 minutes: was the result deserved on expected goals, and what it means next. Evening posts preview only the top-6 teams.
+Russian-speaking NHL fans in Moscow wake up after North American games. The channel explains the overnight score in 1-2 minutes: was the result deserved on expected goals, and what it means next. Evening posts preview only the top-7 teams.
 
-Daily focus teams: Washington Capitals, Minnesota Wild, Tampa Bay Lightning, Toronto Maple Leafs, Chicago Blackhawks, Pittsburgh Penguins.
+Daily focus teams: Washington Capitals, Minnesota Wild, Tampa Bay Lightning, Toronto Maple Leafs, Chicago Blackhawks, Pittsburgh Penguins, Montreal Canadiens.
 
 ## Model facts (as of 2026-08-20)
 - Backtest: 6,559 games across 2021-22 through 2025-26

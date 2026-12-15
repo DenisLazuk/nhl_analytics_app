@@ -1,4 +1,4 @@
-"""Top-6 filter and morning/evening channel templates (BOT-1). Copy polish is CH-9."""
+"""Top-7 filter and morning/evening channel templates (BOT-1). Copy polish is CH-9."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import re
 from html import escape
 from typing import Any
 
-TOP6 = ("WSH", "MIN", "TBL", "TOR", "CHI", "PIT")
+TOP6 = ("WSH", "MIN", "TBL", "TOR", "CHI", "PIT", "MTL")
 FINISHED_STATES = frozenset({"OFF", "FINAL", "OFFICIAL"})
 TG_LIMIT = 4096
 FOOTER_MARK = "—"
@@ -82,7 +82,7 @@ TEAM_CITY = {
     "WSH": ("Вашингтон", "Вашингтон"),
 }
 
-SKIP_POST = "нет матчей топ-6 — пост не отправляем"
+SKIP_POST = "нет матчей топ-7 — пост не отправляем"
 PRESEASON_MARK = "экспериментально, предсезонка"
 WATCH_DEFAULT = "моменты при 5 на 5 и надежность вратарей"
 
@@ -145,7 +145,7 @@ def top6_rank(game: dict[str, Any]) -> int:
 
 
 def filter_top6(games: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Keep top-6 only; one slate → one post, anchors WSH then MIN first."""
+    """Keep the channel slate only; one slate → one post, anchors WSH then MIN first."""
     kept = [g for g in games if involves_top6(g)]
     return sorted(kept, key=top6_rank)
 
@@ -346,7 +346,10 @@ def _translate_why_en(raw: str) -> str:
         return f"надежность вратарей — {team_ru(m[1])} лучше"
     m = _RE_FORM.match(raw)
     if m:
-        return f"{team_ru(m[1])} мощнее в последних 10 матчах ({m[2]} против {m[3]})"
+        return (
+            f"{_city_nom(m[1])} мощнее в последних 10 матчах "
+            f"({m[2]} против {m[3]})"
+        )
     m = _RE_GDIFF.match(raw)
     if m:
         team, gf, ga = team_ru(m[1]), _ru_num(m[2]), _ru_num(m[3])
@@ -404,9 +407,9 @@ _RE_ROW_GDIFF = re.compile(
 _RE_ROW_HOME = re.compile(r"^домашний лёд: (.+)$")
 _RE_ROW_XG_SHORT = re.compile(r"^моменты при 5 на 5 — (.+) сильнее$")
 _ROW_RANK = {
-    "5 на 5, сезон": 0,
+    "xG% 5-на-5": 0,
     "5 на 5": 1,
-    "разница шайб": 2,
+    "Голы за матч/оценка модели": 2,
     "5 на 5, последние 10": 3,
     "домашний лёд": 4,
 }
@@ -433,7 +436,7 @@ def _factor_row(text: str) -> tuple[str, str]:
     matched = _RE_ROW_SEASON.match(text)
     if matched:
         team, left, right = matched.groups()
-        return "5 на 5, сезон", f"{team} {left}, соперник {right}"
+        return "xG% 5-на-5", f"{team} {left}, соперник {right}"
     matched = _RE_ROW_L10.match(text)
     if matched:
         team, left, right = matched.groups()
@@ -441,7 +444,7 @@ def _factor_row(text: str) -> tuple[str, str]:
     matched = _RE_ROW_GDIFF.match(text)
     if matched:
         scored, allowed = matched.groups()
-        return "разница шайб", f"{scored} забитых / {allowed} пропущенных"
+        return "Голы за матч/оценка модели", f"{scored} / {allowed}"
     matched = _RE_ROW_HOME.match(text)
     if matched:
         return "домашний лёд", matched.group(1)

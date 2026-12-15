@@ -32,4 +32,16 @@ fi
 install -m 644 -o www-data -g www-data "$tmp" "$dest_dir/$name"
 rm -f "$tmp"
 trap - EXIT
-echo "ok $name"
+through=""
+if [[ "$name" == mp_team_games_*.csv ]]; then
+  through=$(/opt/hockeynumbers/.venv/bin/python -c "
+import pandas as pd
+p = pd.read_csv('${dest_dir}/${name}', usecols=['gameDate'])
+print(int(p['gameDate'].max()) if len(p) else 0)
+" 2>/dev/null || true)
+fi
+if [[ -n "$through" && "$through" != "0" ]]; then
+  echo "ok $name through $through"
+else
+  echo "ok $name"
+fi

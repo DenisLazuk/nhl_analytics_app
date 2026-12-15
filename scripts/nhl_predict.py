@@ -100,19 +100,15 @@ def _read_mp_team_cache(cache: Path) -> pd.DataFrame:
     return df
 
 
-def _download_mp_bulk(season: int) -> pd.DataFrame:
-    print(f"[data] downloading MoneyPuck game-by-game data (season {season}) ...",
-          file=sys.stderr)
+def mp_team_games_from_bulk(source, season: int) -> pd.DataFrame:
+    """Regular-season team rows for one season from all_teams.csv (path or stream)."""
     chunks = []
-    with requests.get(MP_GBG_URL, headers=MP_HEADERS, timeout=600, stream=True) as r:
-        r.raise_for_status()
-        r.raw.decode_content = True  # server sends gzip
-        for chunk in pd.read_csv(r.raw, usecols=MP_USECOLS, chunksize=200_000):
-            part = chunk[(chunk["season"] == season)
-                         & (chunk["situation"].isin(["all", "5on5"]))
-                         & (chunk["playoffGame"] == 0)]
-            if len(part):
-                chunks.append(part)
+    for chunk in pd.read_csv(source, usecols=MP_USECOLS, chunksize=200_000):
+        part = chunk[(chunk["season"] == season)
+                     & (chunk["situation"].isin(["all", "5on5"]))
+                     & (chunk["playoffGame"] == 0)]
+        if len(part):
+            chunks.append(part)
     if not chunks:
         print(
             f"[data] MoneyPuck has no regular-season games for {season} yet",
@@ -122,6 +118,15 @@ def _download_mp_bulk(season: int) -> pd.DataFrame:
     df = pd.concat(chunks, ignore_index=True)
     df["team"] = df["team"].replace(MP_CODE_FIX)
     return df
+
+
+def _download_mp_bulk(season: int) -> pd.DataFrame:
+    print(f"[data] downloading MoneyPuck game-by-game data (season {season}) ...",
+          file=sys.stderr)
+    with requests.get(MP_GBG_URL, headers=MP_HEADERS, timeout=600, stream=True) as r:
+        r.raise_for_status()
+        r.raw.decode_content = True  # server sends gzip
+        return mp_team_games_from_bulk(r.raw, season)
 
 
 def _frame_from_team_csv(text: str, season: int) -> pd.DataFrame:
@@ -258,7 +263,16 @@ def load_en_goals(season: int, mp: pd.DataFrame, refresh: bool = False) -> pd.Da
             f"MoneyPuck shots download failed ({exc}) and no cache at {cache}. "
             f"Copy en_goals_{season}.csv to data/ on the server."
         ) from exc
-    zf = zipfile.ZipFile(io.BytesIO(r.content))
+    base = en_goals_from_shots_zip(io.BytesIO(r.content), season, mp)
+    base.to_csv(cache, index=False)
+    print(f"[data] cached EN goals: {int(base['en_for'].sum())} goals "
+          f"in {base['gameId'].nunique()} games -> {cache}", file=sys.stderr)
+    return base
+
+
+def en_goals_from_shots_zip(source, season: int, mp: pd.DataFrame) -> pd.DataFrame:
+    """EN goals per (gameId, team) for the games in mp, from shots_{season}.zip."""
+    zf = zipfile.ZipFile(source)
     with zf.open(zf.namelist()[0]) as f:
         shots = pd.read_csv(f, usecols=["game_id", "homeTeamCode", "awayTeamCode",
                                         "team", "goal", "shotOnEmptyNet", "isPlayoffGame"])
@@ -275,9 +289,6 @@ def load_en_goals(season: int, mp: pd.DataFrame, refresh: bool = False) -> pd.Da
         en_counts.rename(columns={"team": "opposingTeam", "en_for": "en_against"}),
         on=["gameId", "opposingTeam"], how="left")
     base[["en_for", "en_against"]] = base[["en_for", "en_against"]].fillna(0).astype(int)
-    base.to_csv(cache, index=False)
-    print(f"[data] cached EN goals: {int(base['en_for'].sum())} goals "
-          f"in {base['gameId'].nunique()} games -> {cache}", file=sys.stderr)
     return base
 
 

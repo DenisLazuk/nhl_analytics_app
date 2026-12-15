@@ -5,7 +5,7 @@ import evening_card as card
 
 def test_caption_names_one_game_and_keeps_disclaimer():
     text = card.evening_caption(1)
-    assert "один матч топ-6" in text
+    assert "один матч топ-7" in text
     assert "не гарантия результата" in text
     assert "<pre>" not in text
 
@@ -13,7 +13,7 @@ def test_caption_names_one_game_and_keeps_disclaimer():
 def test_caption_preseason_mark():
     text = card.evening_caption(2, preseason=True)
     assert text.startswith("экспериментально, предсезонка")
-    assert "матчи топ-6" in text
+    assert "матчи топ-7" in text
 
 
 def test_card_keeps_home_numbers_and_names_goal_diff():
@@ -31,9 +31,9 @@ def test_card_keeps_home_numbers_and_names_goal_diff():
     assert block["home"] == "Тампа"
     assert block["away"] == "Вашингтон"
     assert (block["p_home"], block["p_away"]) == (55, 45)
-    assert ("5 на 5, сезон", "54,2%", "50,0%") in block["rows"]
+    assert ("xG% 5-на-5", "54,2%", "50,0%") in block["rows"]
     assert ("форма, 10 матчей", "5-5-0", "8-2-0") in block["rows"]
-    assert ("разница шайб", "—", "3,34 / 2,65") in block["rows"]
+    assert ("Голы за матч/оценка модели", "—", "3,34 / 2,65") in block["rows"]
 
 
 def test_card_assigns_away_favorite_and_special_teams():
@@ -65,7 +65,7 @@ def test_card_assigns_away_favorite_and_special_teams():
     assert [block["home"] for block in blocks] == ["Миннесота", "Торонто", "Питтсбург"]
     ottawa = blocks[1]
     assert (ottawa["p_home"], ottawa["p_away"]) == (41, 59)
-    assert ("5 на 5, сезон", "45,3%", "56,0%") in ottawa["rows"]
+    assert ("xG% 5-на-5", "45,3%", "56,0%") in ottawa["rows"]
     wild = blocks[0]
     assert ("спецбригады", "бол. 25,2%\nмен. 79,8%", "—") in wild["rows"]
     pens = blocks[2]
@@ -92,11 +92,58 @@ def test_factors_are_numbered_in_model_order():
     }
     factors = card.card_blocks([game])[0]["factors"]
     assert [item["n"] for item in factors] == [1, 2, 3]
-    assert factors[0]["label"] == "1) 5 на 5, сезон"
-    assert factors[1]["label"] == "2) разница шайб"
+    assert factors[0]["label"] == "1) xG% 5-на-5"
+    assert factors[1]["label"] == "2) Голы за матч/оценка модели"
     assert factors[1]["home"] == "—"
     assert factors[1]["away"] == "3,34 / 2,65"
     assert factors[2]["label"] == "3) форма, 10 матчей"
+
+
+def test_starter_row_uses_english_why_for_columns():
+    game = {
+        "home": "MTL",
+        "away": "FLA",
+        "p_home": 0.48,
+        "why": [
+            "FLA projected starter J. Markstrom (Sv% 0.901)",
+            "FLA better special teams (PP 20.9% / PK 82.8%)",
+            "FLA hotter form (7-2-1 vs 2-7-1 last 10)",
+        ],
+    }
+    factors = card.card_blocks([game])[0]["factors"]
+    assert factors[0]["label"] == "1) вратарь"
+    assert factors[0]["away"] == "J. Markstrom"
+    assert factors[0]["home"] == "—"
+    assert factors[2]["home"] == "2-7-1"
+    assert factors[2]["away"] == "7-2-1"
+
+
+def test_form_maps_home_away_when_hotter_team_is_guest():
+    """Guest hotter: Montreal (home) stays 2-7-1, Florida (away) 7-2-1."""
+    game = {
+        "home": "MTL",
+        "away": "FLA",
+        "p_home": 0.48,
+        "why": ["FLA hotter form (7-2-1 vs 2-7-1 last 10)"],
+    }
+    block = card.card_blocks([game])[0]
+    assert block["home"] == "Монреаль"
+    assert block["away"] == "Флорида"
+    assert ("форма, 10 матчей", "2-7-1", "7-2-1") in block["rows"]
+    form = next(f for f in block["factors"] if f.get("label", "").endswith("форма, 10 матчей"))
+    assert form["home"] == "2-7-1"
+    assert form["away"] == "7-2-1"
+
+
+def test_goalie_edge_shows_better_and_worse_on_columns():
+    game = {
+        "home": "UTA",
+        "away": "CHI",
+        "p_home": 0.52,
+        "why": ["UTA goaltending edge (team Sv% 0.912 vs 0.887)"],
+    }
+    block = card.card_blocks([game])[0]
+    assert ("вратари", "вратари лучше", "вратари хуже") in block["rows"]
 
 
 def test_render_writes_png(tmp_path: Path):

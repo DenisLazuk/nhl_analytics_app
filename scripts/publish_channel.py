@@ -1,4 +1,4 @@
-"""BOT-1: format a top-6 morning/evening post and optionally send it to Telegram.
+"""BOT-1: format a top-7 morning/evening post and optionally send it to Telegram.
 
 Default is dry-run (stdout). Cron chain: `pipeline_channel.py` (BOT-3). Prediction log is BOT-2
 (`pred_log` / `log_predictions.py`). Do not post archive recaps as today's morning.
