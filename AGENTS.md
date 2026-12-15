@@ -73,7 +73,8 @@ CI (`.github/workflows/ci.yml`): ruff, компиляция, smoke. Полный
 ## Git и секреты
 
 - Коммитить и пушить **только если попросили**.
-- Не коммитить `.env`, токены, `.pem`/`.key`, `data/waitlist/signups.csv`, `data/nhl.db`, `data/backups/`, `data/preds/*.json`, `data/preds/predictions.csv`, ручные `data/manual/*.csv` (кроме `.example.csv`), MoneyPuck-дампы `data/shots_*.zip` / `data/all_teams.csv`, видео `*.mp4` и каталоги `work/` в `content/`.
+- Не коммитить `.env`, токены, `.pem`/`.key`, `data/waitlist/signups.csv`, `data/nhl.db`, `data/backups/`, `data/preds/*.json`, `data/preds/predictions.csv`, ручные `data/manual/*.csv` (кроме `.example.csv`), MoneyPuck-дампы `data/shots_*.zip` / `data/all_teams.csv`, видео `*.mp4` и каталоги `work/`.
+- На GitHub **не** пушить целиком: `content/`, `docs/planning/`, `docs/operations/`, `docs/archive/`, `hockey-study-2026-2027/` (канон планирования и контент — только локально / бэкап вне git).
 - Токен бота — только `.env` (шаблон: `.env.example`).
 - `--force` по main, `--no-verify`, amend чужого/уже запушенного коммита — нельзя, если явно не попросили.
 - Репозиторий приватный. Не публиковать внутренние планы на hockeynumbers.app.

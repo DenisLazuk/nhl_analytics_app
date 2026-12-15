@@ -31,7 +31,14 @@ __pycache__/
 .pytest_cache/
 *.egg-info/
 
-# контент: исходники и рендеры остаются локально
+# локально, не на GitHub (репо nhl_analytics_app)
+content/
+docs/planning/
+docs/operations/
+docs/archive/
+hockey-study-2026-2027/
+
+# внутри content/ (если что-то положить вне content/)
 **/work/
 *.mp4
 *.mov
