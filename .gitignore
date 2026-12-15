@@ -37,8 +37,12 @@ docs/planning/
 docs/operations/
 docs/archive/
 hockey-study-2026-2027/
+docs/**/*.docx
+docs/**/*.xlsx
 
 # внутри content/ (если что-то положить вне content/)
+*.zip
+*.ogg
 **/work/
 *.mp4
 *.mov
