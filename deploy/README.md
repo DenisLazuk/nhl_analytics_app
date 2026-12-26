@@ -21,17 +21,19 @@ BOT-3 (канал): `scripts/pipeline_channel.py` — вечер **18:00** МС�
 
 ## Обновить код (Git Bash)
 
+Все локальные команды ниже запускайте из корня репозитория.
+
 ```bash
-scp -r "/c/Users/denis/Software/NHL Analytics App/web" root@104.238.27.218:/opt/hockeynumbers/
-scp -r "/c/Users/denis/Software/NHL Analytics App/scripts" root@104.238.27.218:/opt/hockeynumbers/
-scp -r "/c/Users/denis/Software/NHL Analytics App/deploy" root@104.238.27.218:/opt/hockeynumbers/
-scp "/c/Users/denis/Software/NHL Analytics App/.env.example" root@104.238.27.218:/opt/hockeynumbers/
+scp -r "./web" root@104.238.27.218:/opt/hockeynumbers/
+scp -r "./scripts" root@104.238.27.218:/opt/hockeynumbers/
+scp -r "./deploy" root@104.238.27.218:/opt/hockeynumbers/
+scp "./.env.example" root@104.238.27.218:/opt/hockeynumbers/
 ```
 
 После **`scp scripts/`** обязательно права для `www-data` (иначе вечерний timer: `Permission denied` на `pipeline_channel.py`, см. журнал **07.12**):
 
 ```bash
-bash "/c/Users/denis/Software/NHL Analytics App/deploy/push-scripts.sh"
+bash "./deploy/push-scripts.sh"
 ```
 
 Или вручную: `scp deploy/fix-data-perms.sh` → `ssh … 'bash /opt/hockeynumbers/deploy/fix-data-perms.sh'`.
@@ -40,22 +42,22 @@ bash "/c/Users/denis/Software/NHL Analytics App/deploy/push-scripts.sh"
 
 ## Обновить только сайт (web + IndexNow)
 
-После правок в `web/` (sitemap, ключ IndexNow, статика). **Git Bash — полные пути в кавычках**, можно из `~`:
+После правок в `web/` (sitemap, ключ IndexNow, статика). В Git Bash из корня репозитория:
 
 ```bash
-scp -r "/c/Users/denis/Software/NHL Analytics App/web" root@104.238.27.218:/opt/hockeynumbers/
-scp "/c/Users/denis/Software/NHL Analytics App/scripts/indexnow_ping.py" root@104.238.27.218:/opt/hockeynumbers/scripts/
+scp -r "./web" root@104.238.27.218:/opt/hockeynumbers/
+scp "./scripts/indexnow_ping.py" root@104.238.27.218:/opt/hockeynumbers/scripts/
 curl -fsS https://hockeynumbers.app/a7f3e9c2b84d6015.txt
-python "/c/Users/denis/Software/NHL Analytics App/scripts/indexnow_ping.py"
+python "./scripts/indexnow_ping.py"
 ```
 
-Или одной командой (тот же абсолютный путь к скрипту):
+Или одной командой из корня репозитория:
 
 ```bash
-bash "/c/Users/denis/Software/NHL Analytics App/deploy/publish-web.sh"
+bash "./deploy/publish-web.sh"
 ```
 
-Не `python scripts/indexnow_ping.py` и не `bash deploy/publish-web.sh` из домашней папки — Python ищет `C:\Users\denis\scripts\...`, а не репозиторий.
+Сначала перейдите в каталог проекта: домашний каталог не содержит скриптов репозитория.
 
 Ожидание: ключ отдаёт `a7f3e9c2b84d6015`, sitemap содержит `lastmod` 2026-09-11, `/favicon.png` и `/favicon.ico` — HTTP 200, `indexnow_ping.py` — **HTTP 202**. Пинг имеет смысл **после** того как ключ доступен на проде (иначе поисковики не подтвердят владение).
 
@@ -66,9 +68,9 @@ bash "/c/Users/denis/Software/NHL Analytics App/deploy/publish-web.sh"
 Права: таймер и waitlist пишут как `www-data`. Если `nhl.db` или `data/api_cache/` создали от **root**, утром будет `attempt to write a readonly database` или `Permission denied` на `.json`. Починить и дальше не запускать ETL от root:
 
 ```bash
-scp "/c/Users/denis/Software/NHL Analytics App/deploy/fix-data-perms.sh" root@104.238.27.218:/opt/hockeynumbers/deploy/
-scp "/c/Users/denis/Software/NHL Analytics App/deploy/hockeynumbers-pipeline.service" root@104.238.27.218:/opt/hockeynumbers/deploy/
-scp "/c/Users/denis/Software/NHL Analytics App/scripts/pipeline_daily.py" root@104.238.27.218:/opt/hockeynumbers/scripts/
+scp "./deploy/fix-data-perms.sh" root@104.238.27.218:/opt/hockeynumbers/deploy/
+scp "./deploy/hockeynumbers-pipeline.service" root@104.238.27.218:/opt/hockeynumbers/deploy/
+scp "./scripts/pipeline_daily.py" root@104.238.27.218:/opt/hockeynumbers/scripts/
 ssh root@104.238.27.218 'sed -i "s/\r$//" /opt/hockeynumbers/deploy/*.sh; bash /opt/hockeynumbers/deploy/fix-data-perms.sh; install -m 644 /opt/hockeynumbers/deploy/hockeynumbers-pipeline.service /etc/systemd/system/hockeynumbers-pipeline.service; systemctl daemon-reload; cd /opt/hockeynumbers && sudo -u www-data /opt/hockeynumbers/.venv/bin/python scripts/pipeline_daily.py'
 ```
 
@@ -144,7 +146,7 @@ ssh root@104.238.27.218 'cd /opt/hockeynumbers && sudo -u www-data /opt/hockeynu
 Установить unit-файлы и включить таймеры:
 
 ```bash
-scp "/c/Users/denis/Software/NHL Analytics App/deploy/hockeynumbers-channel-morning.service" "/c/Users/denis/Software/NHL Analytics App/deploy/hockeynumbers-channel-morning.timer" "/c/Users/denis/Software/NHL Analytics App/deploy/hockeynumbers-channel-evening.service" "/c/Users/denis/Software/NHL Analytics App/deploy/hockeynumbers-channel-evening.timer" root@104.238.27.218:/opt/hockeynumbers/deploy/
+scp "./deploy/hockeynumbers-channel-morning.service" "./deploy/hockeynumbers-channel-morning.timer" "./deploy/hockeynumbers-channel-evening.service" "./deploy/hockeynumbers-channel-evening.timer" root@104.238.27.218:/opt/hockeynumbers/deploy/
 ssh root@104.238.27.218 'for f in /opt/hockeynumbers/deploy/hockeynumbers-channel-*.{service,timer}; do install -m 644 "$f" /etc/systemd/system/; done; systemctl daemon-reload; systemctl disable --now hockeynumbers-channel-morning.timer; systemctl enable --now hockeynumbers-channel-evening.timer'
 ```
 
@@ -173,7 +175,7 @@ ssh root@104.238.27.218 'systemctl disable --now hockeynumbers-lineups.timer; sy
 Ключ `~/.ssh/hockeynumbers_moneypuck` без пароля. На сервере ему разрешена только команда `deploy/receive-moneypuck.sh`. Один раз из Git Bash:
 
 ```bash
-scp "/c/Users/denis/Software/NHL Analytics App/deploy/receive-moneypuck.sh" root@104.238.27.218:/opt/hockeynumbers/deploy/receive-moneypuck.sh
+scp "./deploy/receive-moneypuck.sh" root@104.238.27.218:/opt/hockeynumbers/deploy/receive-moneypuck.sh
 ssh root@104.238.27.218 'chmod 755 /opt/hockeynumbers/deploy/receive-moneypuck.sh'
 PUB=$(cat "$HOME/.ssh/hockeynumbers_moneypuck.pub")
 ssh root@104.238.27.218 "grep -q hockeynumbers-moneypuck /root/.ssh/authorized_keys || echo 'command=\"/opt/hockeynumbers/deploy/receive-moneypuck.sh\",restrict $PUB' >> /root/.ssh/authorized_keys"

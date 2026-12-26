@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Publish web/ to VPS + IndexNow ping. Git Bash, любая текущая папка:
-#   bash "/c/Users/denis/Software/NHL Analytics App/deploy/publish-web.sh"
+# Publish web/ to VPS + IndexNow ping. From the repository root:
+#   bash deploy/publish-web.sh
 set -euo pipefail
 
-APP_DIR="${HOCKEYNUMBERS_APP_DIR:-/c/Users/denis/Software/NHL Analytics App}"
+APP_DIR="${HOCKEYNUMBERS_APP_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 HOST="${HOCKEYNUMBERS_HOST:-root@104.238.27.218}"
 REMOTE="${HOCKEYNUMBERS_REMOTE:-/opt/hockeynumbers}"
 KEY_URL="https://hockeynumbers.app/a7f3e9c2b84d6015.txt"

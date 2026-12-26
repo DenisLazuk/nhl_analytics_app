@@ -34,7 +34,7 @@ def _verify_key_on_prod() -> None:
     except urllib.error.HTTPError as exc:
         print(
             f"Key file not on prod: {KEY_URL} → HTTP {exc.code}. "
-            'Deploy web/ first: bash "/c/Users/denis/Software/NHL Analytics App/deploy/publish-web.sh"',
+            'Deploy web/ first: bash "./deploy/publish-web.sh"',
             file=sys.stderr,
         )
         raise SystemExit(1) from exc

@@ -95,10 +95,10 @@ python -c "from PIL import Image; from pathlib import Path; s=Image.open('web/im
 
 Пока Index был красным, помогали IndexNow после деплоя (`python scripts/indexnow_ping.py`, ожидание HTTP 202), передобавление sitemap и проверка, что Cloudflare не режет Bingbot. Request indexing сам статус не сдвинул. Закрыл тикет в Support.
 
-**После деплоя `web/` на VPS** (Git Bash, из любой папки):
+**После деплоя `web/` на VPS** (Git Bash, из корня репозитория):
 
 ```bash
-bash "/c/Users/denis/Software/NHL Analytics App/deploy/publish-web.sh"
+bash "./deploy/publish-web.sh"
 ```
 
 Или по шагам — `deploy/README.md`, раздел «Обновить только сайт». Чтобы MIME фавиконки совпал с Яндексом, выложить и nginx-конфиг (`deploy/nginx-hockeynumbers.app.conf`) и `nginx -t && systemctl reload nginx`.
