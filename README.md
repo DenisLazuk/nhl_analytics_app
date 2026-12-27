@@ -1,19 +1,27 @@
-# НХЛ в цифрах
+# NHL Analytics App
 
-Русскоязычная аналитика НХЛ: канал [t.me/hockey_v_cifrah](https://t.me/hockey_v_cifrah).
+**[Website](https://hockeynumbers.app/) · [Telegram](https://t.me/hockey_v_cifrah) · [Prediction model](https://github.com/DenisLazuk/nhl-in-numbers-model) · [Architecture](docs/product/ARCHITECTURE.md)**
 
-Репозиторий **открытый**.
+A Russian-language NHL service for fans who want to understand a game in a minute. It publishes pregame forecasts and compares the score with the quality of chances each team created.
 
-## Карта проекта
+![Hockey Numbers home page with the Telegram channel and coverage summary](docs/images/overview.png)
 
-- Продукт и архитектура: [`docs/product/`](docs/product/)
-- План и доска: [`docs/planning/PLAN.md`](docs/planning/PLAN.md), [`docs/planning/ГРАФИК.md`](docs/planning/ГРАФИК.md)
-- Код и утилиты: [`scripts/`](scripts/)
-- Данные и локальные кэши: [`data/`](data/)
-- Канал и контент: [`content/channel/`](content/channel/)
-- Привлечение аудитории: [`content/acquisition/`](content/acquisition/)
-- Лендинг и лист ожидания бота: [`web/`](web/)
-- Бюджет и расходы: [`docs/operations/Расходы.xlsx`](docs/operations/Расходы.xlsx)
+## From game data to a published forecast
+
+| Stage | What happens |
+| --- | --- |
+| [Collect](scripts/pipeline_daily.py) | Load schedules and results from the NHL API and combine them with expected goals from MoneyPuck. |
+| [Predict](scripts/nhl_predict.py) | Compare team form, rest and special teams using pregame information. |
+| [Record](scripts/log_predictions.py) | Save forecasts so readers can compare the original picks with the final scores. |
+| [Publish](scripts/pipeline_channel.py) | Prepare Telegram posts from the daily slate. |
+
+**Try it locally.** After installing the dependencies below, run `python scripts/waitlist_server.py` and open [localhost:8080](http://127.0.0.1:8080/). To see the public results without setting up a bot, open the [forecast log](https://docs.google.com/spreadsheets/d/1M31sb4BrVShDnP8vDQ5Uu8XVO5QlsAJz_UFvcX7i_oc/edit).
+
+The [documented backtest](docs/product/METRICS.md) reports **53.8%** winner accuracy for 2025–26 versus **52.2%** for always picking the home team. These are historical results, separate from the live log.
+
+## НХЛ в цифрах
+
+[Документация продукта](docs/product/) · [Скрипты](scripts/) · [Сайт и лист ожидания](web/)
 
 ## Локально
 
