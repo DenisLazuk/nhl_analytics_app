@@ -2,8 +2,9 @@
 """Download MoneyPuck on a home connection and copy the two cache files to the VPS.
 
 The datacenter address gets 403 from Cloudflare, so the evening job only reads
-files this script has already placed in /opt/hockeynumbers/data/. Schedule: 14:00
-Europe/Moscow. The SSH key may only run deploy/receive-moneypuck.sh.
+files this script has already placed in /opt/hockeynumbers/data/. The Windows task
+«HockeyNumbers MoneyPuck» runs this with --from-downloads at 16:00 Europe/Moscow.
+The SSH key may only run deploy/receive-moneypuck.sh.
 
 Cloudflare also blocks scripted downloads from home. Then save all_teams.csv and
 shots_{season}.zip from moneypuck.com/data.htm in a browser and run with

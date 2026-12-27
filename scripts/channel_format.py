@@ -340,10 +340,10 @@ def _translate_why_en(raw: str) -> str:
         return f"спецбригады — {team} сильнее (большинство {pp}, меньшинство {pk})"
     m = _RE_STARTER.match(raw)
     if m:
-        return f"вратарь: {m[2]}"
+        return f"вратари: {team_ru(m[1])} лучше"
     m = _RE_SAVE.match(raw)
     if m:
-        return f"надежность вратарей — {team_ru(m[1])} лучше"
+        return f"вратари: {team_ru(m[1])} лучше"
     m = _RE_FORM.match(raw)
     if m:
         return (

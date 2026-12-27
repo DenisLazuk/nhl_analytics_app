@@ -46,9 +46,7 @@ _RE_FORM_EN = re.compile(
 )
 _RE_GDIFF_ROW = re.compile(r"^(.+) лучше по разнице шайб \((.+) забитых / (.+) пропущенных за матч\)$")
 _RE_SPECIAL_ROW = re.compile(r"^спецбригады — (.+) сильнее \(большинство (.+), меньшинство (.+)\)$")
-_RE_SAVE_ROW = re.compile(r"^надежность вратарей — (.+) лучше$")
-_RE_GOALIE_ROW = re.compile(r"^вратарь: (.+)$")
-_RE_STARTER_EN = re.compile(r"^(\w+) projected starter (.+?) \(Sv%")
+_RE_SAVE_ROW = re.compile(r"^вратари: (.+) лучше$")
 
 
 def evening_caption(n_games: int, *, preseason: bool = False) -> str:
@@ -69,21 +67,6 @@ def _city(abbrev: str) -> str:
     if names:
         return names[0]
     return fmt.team_ru(abbrev)
-
-
-def _starter_home_away(
-    why: list[Any] | None, home: str, away: str
-) -> tuple[str, str] | None:
-    for item in why or []:
-        matched = _RE_STARTER_EN.match(str(item).strip())
-        if not matched:
-            continue
-        abbrev, name = matched.group(1), matched.group(2).strip()
-        if abbrev == home:
-            return name, _EMPTY
-        if abbrev == away:
-            return _EMPTY, name
-    return None
 
 
 def _form_home_away(
@@ -154,14 +137,9 @@ def _split_factor(
             return row, ""
     matched = _RE_SAVE_ROW.match(text)
     if matched:
-        pair = _columns(matched.group(1), "вратари лучше", "вратари хуже", home, away)
+        pair = _columns(matched.group(1), "лучше", "хуже", home, away)
         if pair:
             return ("вратари", pair[0], pair[1]), ""
-    matched = _RE_GOALIE_ROW.match(text)
-    if matched:
-        pair = _starter_home_away(why, home, away)
-        if pair:
-            return ("вратарь", pair[0], pair[1]), ""
     return None, text
 
 

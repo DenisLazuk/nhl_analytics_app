@@ -111,9 +111,9 @@ def test_starter_row_uses_english_why_for_columns():
         ],
     }
     factors = card.card_blocks([game])[0]["factors"]
-    assert factors[0]["label"] == "1) вратарь"
-    assert factors[0]["away"] == "J. Markstrom"
-    assert factors[0]["home"] == "—"
+    assert factors[0]["label"] == "1) вратари"
+    assert factors[0]["away"] == "лучше"
+    assert factors[0]["home"] == "хуже"
     assert factors[2]["home"] == "2-7-1"
     assert factors[2]["away"] == "7-2-1"
 
@@ -143,7 +143,7 @@ def test_goalie_edge_shows_better_and_worse_on_columns():
         "why": ["UTA goaltending edge (team Sv% 0.912 vs 0.887)"],
     }
     block = card.card_blocks([game])[0]
-    assert ("вратари", "вратари лучше", "вратари хуже") in block["rows"]
+    assert ("вратари", "лучше", "хуже") in block["rows"]
 
 
 def test_render_writes_png(tmp_path: Path):

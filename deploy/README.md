@@ -170,7 +170,7 @@ ssh root@104.238.27.218 'systemctl disable --now hockeynumbers-lineups.timer; sy
 
 `scripts/lineup_channel.py --post` тоже ничего не шлёт. Без `--post` скрипт по-прежнему печатает текст локально.
 
-**MoneyPuck на VPS:** с дата-центра приходит `403`. Файл качает домашний компьютер в **14:00** по Москве (задача «HockeyNumbers MoneyPuck») и кладёт на сервер два кэша текущего сезона: `mp_team_games_YYYY.csv` и `en_goals_YYYY.csv`. Вечерний таймер в 18:00 только читает их. Если копия не дошла, пост всё равно выходит по старому кэшу и приходит прежний алерт.
+**MoneyPuck на VPS:** с дата-центра приходит `403`. Домашний компьютер в **16:00** по Москве (задача «HockeyNumbers MoneyPuck») собирает кэш из самых свежих `all_teams*.csv` и `shots_2026*.zip` в «Загрузках» и кладёт на сервер два файла текущего сезона: `mp_team_games_YYYY.csv` и `en_goals_YYYY.csv`. Вечерний таймер в 18:00 только читает их. Если копия не дошла, пост всё равно выходит по старому кэшу и приходит прежний алерт.
 
 Ключ `~/.ssh/hockeynumbers_moneypuck` без пароля. На сервере ему разрешена только команда `deploy/receive-moneypuck.sh`. Один раз из Git Bash:
 
@@ -181,9 +181,9 @@ PUB=$(cat "$HOME/.ssh/hockeynumbers_moneypuck.pub")
 ssh root@104.238.27.218 "grep -q hockeynumbers-moneypuck /root/.ssh/authorized_keys || echo 'command=\"/opt/hockeynumbers/deploy/receive-moneypuck.sh\",restrict $PUB' >> /root/.ssh/authorized_keys"
 ```
 
-Компьютер в 14:00 должен быть включён, сессия пользователя открыта. Лог: `data/moneypuck-refresh.log`. Ручной прогон: `python scripts/refresh_moneypuck_cache.py`.
+Компьютер в 16:00 должен быть включён, сессия пользователя открыта: задача интерактивная и берёт файлы из «Загрузок». Лог: `data/moneypuck-refresh.log`. Ручной прогон из браузерных файлов: `python scripts/refresh_moneypuck_cache.py --from-downloads`.
 
-С конца октября Cloudflare отдаёт `403` и скрипту с домашнего адреса, браузер проходит. Тогда до 18:00 открыть в Edge [moneypuck.com/data.htm](https://moneypuck.com/data.htm), скачать в «Загрузки» [`all_teams.csv`](https://moneypuck.com/moneypuck/playerData/careers/gameByGame/all_teams.csv) и [`shots_2026.zip`](https://moneypuck.com/moneypuck/playerData/shots/shots_2026.zip) и запустить:
+С конца октября Cloudflare отдаёт `403` и скрипту с домашнего адреса, браузер проходит. До **16:00** скачать в «Загрузки» с [moneypuck.com/data.htm](https://moneypuck.com/data.htm) [`all_teams.csv`](https://moneypuck.com/moneypuck/playerData/careers/gameByGame/all_teams.csv) и [`shots_2026.zip`](https://moneypuck.com/moneypuck/playerData/shots/shots_2026.zip): дневная задача возьмёт их сама. Вручную:
 
 ```bash
 python scripts/refresh_moneypuck_cache.py --from-downloads

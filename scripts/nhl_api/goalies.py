@@ -52,15 +52,34 @@ def parse_starting_goalie(landing: dict, team_abbrev: str) -> dict | None:
     return None
 
 
+def _season_goalie_rows(season_id: int) -> list[dict]:
+    """One regular season of goalie rows. playerId= and seasonId= are rejected."""
+    rows: list[dict] = []
+    start = 0
+    while True:
+        params = {
+            "isAggregate": "false",
+            "isGame": "false",
+            "start": str(start),
+            "limit": "100",
+            "sort": '[{"property":"playerId","direction":"ASC"}]',
+            "cayenneExp": (
+                f"gameTypeId=2 and seasonId<={season_id} and seasonId>={season_id}"
+            ),
+        }
+        payload = get_json(f"{STATS_REST}/goalie/summary", params=params)
+        batch = payload.get("data") or []
+        rows.extend(batch)
+        total = payload.get("total") or len(rows)
+        start += len(batch)
+        if not batch or start >= total:
+            return rows
+
+
 def get_goalie_summary(player_id: int, season: int) -> dict | None:
     """Season aggregate Sv% for one goalie (stats REST)."""
     season_id = season * 10000 + (season + 1)
-    params = {
-        "cayenneExp": f"playerId={player_id} and gameTypeId=2 and seasonId={season_id}",
-        "limit": "1",
-    }
-    d = get_json(f"{STATS_REST}/goalie/summary", params=params)
-    rows = d.get("data") or []
+    rows = [row for row in _season_goalie_rows(season_id) if row.get("playerId") == player_id]
     if not rows:
         return None
     row = rows[0]

@@ -35,7 +35,7 @@ from wp_style import (  # noqa: E402
 )
 
 ROOT = _SCRIPTS.parent
-OUT_DIR = ROOT / "content" / "channel" / "2026-10-quality"
+OUT_DIR = ROOT / "content" / "channel" / "сводка по модели" / "2026-10-quality"
 W = H = 1280
 DPI = 150
 LEFT, RIGHT = 96, 1184

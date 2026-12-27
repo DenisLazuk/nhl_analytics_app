@@ -4,7 +4,7 @@ import requests
 
 import freshness
 from nhl_api.schedule import get_schedule, rolling_form
-from nhl_api.team_stats import get_team_summary_asof
+from nhl_api.team_stats import get_team_summary, get_team_summary_asof
 
 
 def test_get_schedule_parses_scoreboard(monkeypatch):
@@ -255,3 +255,35 @@ def test_team_summary_asof_starts_at_current_season(monkeypatch):
     assert seen["from"] == "2025-09-01"
     assert seen["to"] == "2026-03-30"
     assert seen["cache"] is (date(2026, 3, 30) < date.today() - timedelta(days=1))
+
+
+def test_team_summary_requests_full_season_not_game_date(monkeypatch):
+    seen: dict = {}
+
+    def fake(url, params=None, use_cache=True):
+        seen["url"] = url
+        seen["params"] = params
+        return {"data": [{
+            "teamFullName": "Carolina Hurricanes",
+            "gamesPlayed": 34,
+            "goalsForPerGame": 4.0,
+            "goalsAgainstPerGame": 2.0,
+            "shotsForPerGame": 30.0,
+            "shotsAgainstPerGame": 25.0,
+            "powerPlayPct": 0.25,
+            "penaltyKillPct": 0.8,
+            "faceoffWinPct": 0.5,
+        }]}
+
+    monkeypatch.setattr("nhl_api.team_stats.get_json", fake)
+    summary = get_team_summary(
+        "2026-09-01", "2026-12-17",
+        {"CAR": {"name": "Hurricanes"}},
+    )
+    exp = seen["params"]["cayenneExp"]
+    assert "gameDate" not in exp
+    assert "seasonId<=20262027 and seasonId>=20262027" in exp
+    assert seen["params"]["isAggregate"] == "false"
+    assert seen["params"]["isGame"] == "false"
+    assert summary["CAR"]["gp"] == 34
+    assert summary["CAR"]["sv"] == 1 - 2.0 / 25.0

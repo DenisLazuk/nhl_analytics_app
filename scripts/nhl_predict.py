@@ -441,7 +441,11 @@ def _record_gp(record: str) -> int:
 
 
 def _form_window(abbrev: str, slate_date: date, standings_row: dict) -> tuple[str, float]:
-    fallback = (standings_row.get("l10_record") or "0-0-0", float(standings_row.get("l10_pts_pct") or 0.5))
+    pct = standings_row.get("l10_pts_pct")
+    fallback = (
+        standings_row.get("l10_record") or "0-0-0",
+        float(0.5 if pct is None or pct == "" else pct),
+    )
     try:
         record, pts_pct = rolling_form(abbrev, slate_date)
     except Exception:

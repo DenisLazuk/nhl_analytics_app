@@ -223,7 +223,9 @@ def test_why_ru_model_factors_stay_russian():
         "TBL better special teams (PP 22.1% / PK 81.3%)":
             "спецбригады — Лайтнинг сильнее (большинство 22,1%, меньшинство 81,3%)",
         "WSH goaltending edge (team Sv% 0.912 vs 0.890)":
-            "надежность вратарей — Кэпиталз лучше",
+            "вратари: Кэпиталз лучше",
+        "FLA projected starter J. Markstrom (Sv% 0.901)":
+            "вратари: Пантерз лучше",
         "CHI injury flag (manual)": "травмы: Блэкхокс",
         "TOR out of playoff race": "Мейпл Лифс вне гонки плей-офф",
         "FLA fading from playoff race": "Пантерз теряет шансы на плей-офф",

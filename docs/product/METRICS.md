@@ -8,7 +8,7 @@
 
 | Источник | Что берём | Endpoint / файл |
 |---|---|---|
-| NHL API (stats REST) | Командная статистика сезона «на дату»: GF/GP, GA/GP, PP%, PK%, shots for/against, FOW% | `api.nhle.com/stats/rest/en/team/summary` с `isAggregate=true&isGame=true` и фильтром `gameDate` |
+| NHL API (stats REST) | Командная статистика сезона: GF/GP, GA/GP, PP%, PK%, shots for/against, FOW% | `api.nhle.com/stats/rest/en/team/summary` с `isAggregate=false&isGame=false` и `gameTypeId=2 and seasonId<=YYYYYYYY and seasonId>=YYYYYYYY`. Фильтр `gameDate` API больше не принимает, срез — весь регулярный сезон, а не игры строго до даты |
 | NHL API (api-web) | Расписание/результаты на дату, standings «на дату» (запись W-L-OTL, points%, last-10) | `api-web.nhle.com/v1/score/{date}`, `/v1/standings/{date}` |
 | MoneyPuck | Погеймовые advanced-метрики команд с разбивкой по ситуациям (all / 5on5 / 5on4 / 4on5): xG, Corsi, Fenwick, danger shots | `moneypuck.com/moneypuck/playerData/careers/gameByGame/all_teams.csv` |
 
@@ -16,7 +16,7 @@
 
 ## 1. Базовые метрики (NHL.com → stats REST API)
 
-Срез строго по играм **до** даты прогноза:
+Таблица и last-10 — по играм **до** даты прогноза. Сводка команд из stats REST — весь регулярный сезон до сегодняшнего дня в таблице NHL: фильтр `gameDate` API больше не принимает.
 
 - GP, W, L, OTL, Points, **Point %**
 - **GF/GP, GA/GP** (голы за игру / пропущенные за игру)

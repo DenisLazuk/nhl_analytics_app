@@ -20,8 +20,26 @@ def _map_franchise(fname: str, name_to_abbrev: dict[str, str]) -> str | None:
         return name_to_abbrev[fname]
     if fname in NAME_ALIASES:
         return NAME_ALIASES[fname]
+    suffixes = [name for name in name_to_abbrev if name and fname.endswith(name)]
+    if len(suffixes) == 1:
+        return name_to_abbrev[suffixes[0]]
     match = difflib.get_close_matches(fname, list(name_to_abbrev), n=1, cutoff=0.4)
     return name_to_abbrev[match[0]] if match else None
+
+
+def _season_id(date_from: str) -> int:
+    """NHL season id (20262027) for the season that contains date_from."""
+    start = date.fromisoformat(date_from[:10])
+    year = start.year if start.month >= 9 else start.year - 1
+    return year * 10000 + year + 1
+
+
+# The stats API rejects gameDate and seasonId=equality. This is the filter nhl.com uses.
+_SUMMARY_SORT = (
+    '[{"property":"points","direction":"DESC"},'
+    '{"property":"wins","direction":"DESC"},'
+    '{"property":"teamId","direction":"ASC"}]'
+)
 
 
 def get_team_summary(
@@ -31,13 +49,20 @@ def get_team_summary(
     *,
     use_cache: bool = True,
 ) -> dict[str, dict]:
-    """Team summary over regular-season games in [date_from, date_to]."""
+    """Regular-season team summary for the season that contains date_from.
+
+    date_to is kept for callers. The API no longer accepts a gameDate slice, so the
+    row is the full season to date, not games strictly before date_to.
+    """
+    season_id = _season_id(date_from)
     params = {
-        "isAggregate": "true",
-        "isGame": "true",
-        "limit": "-1",
+        "isAggregate": "false",
+        "isGame": "false",
+        "start": "0",
+        "limit": "50",
+        "sort": _SUMMARY_SORT,
         "cayenneExp": (
-            f"gameDate<='{date_to} 23:59:59' and gameDate>='{date_from}' and gameTypeId=2"
+            f"gameTypeId=2 and seasonId<={season_id} and seasonId>={season_id}"
         ),
     }
     url = f"{STATS_REST}/team/summary"
@@ -52,7 +77,8 @@ def get_team_summary(
     name_to_abbrev = {v["name"]: k for k, v in standings.items()}
     out = {}
     for row in d.get("data", []):
-        abbrev = _map_franchise(row.get("franchiseName", ""), name_to_abbrev)
+        label = row.get("franchiseName") or row.get("teamFullName") or ""
+        abbrev = _map_franchise(label, name_to_abbrev)
         if abbrev is None:
             continue
         sa_pg = row.get("shotsAgainstPerGame") or 0.0
